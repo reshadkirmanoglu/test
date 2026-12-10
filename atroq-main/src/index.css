@@ -1,0 +1,1621 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark, .dark *));
+
+@layer base {
+  html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  svg.lucide {
+    stroke-width: 1.65;
+  }
+
+  html.theme-instant *,
+  html.theme-instant *::before,
+  html.theme-instant *::after {
+    transition: none !important;
+  }
+
+  body {
+    @apply antialiased min-h-screen overflow-x-hidden selection:bg-sky-500/20 selection:text-sky-900;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  }
+
+  html:not(.dark),
+  html:not(.dark) body,
+  html:not(.dark) #root {
+    background-color: #F3F7FD !important;
+    background-image: linear-gradient(180deg, #F6FAFF 0%, #EEF4FC 100%) !important;
+    color: #0F172A !important;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  html.dark,
+  html.dark body,
+  html.dark #root {
+    background-color: #0D1526 !important;
+    background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(26, 132, 255, 0.14) 0%, transparent 65%) !important;
+    color: #EEF4FF !important;
+  }
+
+  html.dark main,
+  html.dark .app-main-container,
+  html.dark .app-root-shell {
+    background-color: transparent !important;
+    background-image: none !important;
+  }
+
+  .app-main-container {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ==============================================================
+   EDUNEX Oxunaqlı Şrift Nizamlaması (Tələb 9 - 1px böyüdülməsi)
+   11px -> 12px, 13px -> 14px, digər kiçik şriftlər 1 pillə rahat oxunan
+   ============================================================== */
+.text-\[10px\] {
+  font-size: 11px !important;
+}
+
+.text-\[10\.5px\] {
+  font-size: 11.5px !important;
+}
+
+.text-\[11px\] {
+  font-size: 12px !important;
+}
+
+.text-\[13px\] {
+  font-size: 14px !important;
+}
+
+.text-xs {
+  font-size: 0.8125rem !important;
+  /* 12px -> 13px */
+  line-height: 1.15rem !important;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* KaTeX equations in math elements - Dərslik Standartı və Qırmızı Rəngin Tam Aradan Qaldırılması */
+.katex {
+  color: inherit !important;
+  font-size: 1.05em !important;
+  line-height: normal;
+  text-rendering: auto;
+}
+
+.katex-display {
+  margin: 0.5em 0 !important;
+}
+
+.katex-error {
+  color: inherit !important;
+  background-color: transparent !important;
+  border: none !important;
+  font-family: inherit !important;
+  font-style: italic !important;
+}
+
+.katex * {
+  border-color: currentColor !important;
+}
+
+.word-equation-math {
+  display: inline-block;
+  vertical-align: -0.15em;
+  padding: 0 1px;
+}
+
+.word-equation-display {
+  margin: 0.5rem 0;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Print Styles for A4 Paper Export & Clean Result Sheet */
+@media print {
+  @page {
+    margin: 10mm;
+    size: A4 portrait;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Çapa getməyən bütün elementləri (arxa fon, naviqasiya, düymələr) gizlət */
+  .no-print,
+  .no-print * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Əgər səhifədə .print-clean-area varsa, YALNIZ o hissə çap olunur, qalan hər şey gizlənir */
+  body:has(.print-clean-area) * {
+    visibility: hidden;
+  }
+
+  body:has(.print-clean-area) .print-clean-area,
+  body:has(.print-clean-area) .print-clean-area * {
+    visibility: visible;
+  }
+
+  body:has(.print-clean-area) .print-clean-area {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .page-break {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  /* Dərs İcmalı A4 çap görünüşü: qaranlıq rejimdə belə təmiz ağ səhifə, menyular tam gizli */
+  .lesson-plan-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .lesson-plan-a4-sheet {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
+
+/* ==============================================================
+   OMR BUBBLE BUTTONS SPECIFICATION (3-Sütun, 10px Font, 19px Dairə)
+   A, B, C, D, E circular options with flexbox centering & border-radius 50%
+   SABİT ÖLÇÜ: Seçilmiş və seçilməmiş vəziyyətdə ölçü tam eyni qalır (transform: none)
+   ============================================================== */
+.omr-bubble-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  /* Minimal gap between bubbles */
+}
+
+.omr-bubble-btn {
+  width: 19px !important;
+  height: 19px !important;
+  min-width: 19px !important;
+  min-height: 19px !important;
+  max-width: 19px !important;
+  max-height: 19px !important;
+  border-radius: 50% !important;
+  /* Perfect circle */
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-weight: 800;
+  font-size: 10px !important;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+}
+
+.omr-bubble-btn:hover:not(:disabled):not(.omr-selected) {
+  border-color: #94a3b8;
+  background-color: #f1f5f9;
+  box-shadow: none !important;
+  outline: none !important;
+  transform: none !important;
+}
+
+.omr-bubble-btn:active {
+  transform: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* Green selected state: SABİT 19px ÖLÇÜ, transform: none, yalnız rəng və kontur fərqlənir */
+.omr-bubble-btn.omr-selected {
+  width: 19px !important;
+  height: 19px !important;
+  min-width: 19px !important;
+  min-height: 19px !important;
+  max-width: 19px !important;
+  max-height: 19px !important;
+  background-color: #059669 !important;
+  /* emerald-600 */
+  border: 1.5px solid #047857 !important;
+  /* emerald-700 */
+  color: #ffffff !important;
+  /* White high-contrast letter */
+  box-shadow: none !important;
+  outline: none !important;
+  transform: none !important;
+  padding: 0 !important;
+}
+
+.omr-bubble-btn:focus,
+.omr-bubble-btn:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* OMR düymələri üzərində heç bir kənar və ya rəngli yumuru halqa yaranmasın */
+.omr-bubble-btn::before,
+.omr-bubble-btn::after,
+.omr-numeric-bubble::before,
+.omr-numeric-bubble::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* 3-Column OMR Card Container (Qapalı Test Cavab Kartı - Zərif Qırmızı & Mavi Gradient Çərçivə) */
+.omr-column-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background-color: #ffffff;
+  border: 1.5px solid transparent !important;
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(135deg, rgba(239, 68, 68, 0.75) 0%, rgba(56, 189, 248, 0.75) 100%) border-box !important;
+  border-radius: 0.75rem;
+  padding: 0.4rem 0.35rem;
+  min-width: 145px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05), 0 0 1px rgba(56, 189, 248, 0.2);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.omr-column-card:hover {
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    linear-gradient(135deg, #ef4444 0%, #38bdf8 50%, #f43f5e 100%) border-box !important;
+  box-shadow:
+    0 0 14px rgba(56, 189, 248, 0.32),
+    0 0 6px rgba(239, 68, 68, 0.28) !important;
+  transform: translateY(-1px);
+}
+
+.omr-column-card:active {
+  transform: scale(0.99);
+}
+
+.dark .omr-column-card {
+  background-color: #0b1329;
+  border: 1.5px solid transparent !important;
+  background:
+    linear-gradient(#0b1329, #0b1329) padding-box,
+    linear-gradient(135deg, rgba(244, 63, 94, 0.8) 0%, rgba(56, 189, 248, 0.75) 100%) border-box !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.12), 0 0 10px rgba(244, 63, 94, 0.12) !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.dark .omr-column-card:hover {
+  background:
+    linear-gradient(#0b1329, #0b1329) padding-box,
+    linear-gradient(135deg, #f43f5e 0%, #38bdf8 50%, #fb7185 100%) border-box !important;
+  box-shadow:
+    0 0 18px rgba(56, 189, 248, 0.38),
+    0 0 10px rgba(244, 63, 94, 0.35) !important;
+  transform: translateY(-1px);
+}
+
+.dark .omr-bubble-btn {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.dark .omr-bubble-btn:hover:not(:disabled):not(.omr-selected) {
+  background-color: #334155;
+  border-color: #64748b;
+  color: #ffffff;
+  box-shadow: none !important;
+  outline: none !important;
+  transform: none !important;
+}
+
+.dark .omr-bubble-btn.omr-selected {
+  background-color: #059669 !important;
+  border-color: #34d399 !important;
+  color: #ffffff !important;
+  transform: none !important;
+}
+
+/* 6-Column Numeric Grid (Açıq Sual Cavab Kartı - Zərif Qırmızı & Mavi Gradient Çərçivə) */
+.omr-numeric-grid {
+  display: inline-flex;
+  gap: 2.5px;
+  /* Üstdəki omr-bubble-row ilə eyni məsafə */
+  justify-content: flex-start;
+  align-items: center;
+  padding: 3px 5px;
+  background-color: #f8fafc;
+  border: 1.5px solid transparent !important;
+  background:
+    linear-gradient(#f8fafc, #f8fafc) padding-box,
+    linear-gradient(135deg, rgba(239, 68, 68, 0.8) 0%, rgba(56, 189, 248, 0.75) 100%) border-box !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+  border-radius: 0.5rem;
+  width: fit-content;
+  max-width: fit-content;
+  transition: all 0.25s ease;
+}
+
+.omr-numeric-grid:hover {
+  background:
+    linear-gradient(#f8fafc, #f8fafc) padding-box,
+    linear-gradient(135deg, #ef4444 0%, #38bdf8 50%, #f43f5e 100%) border-box !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.32), 0 0 6px rgba(239, 68, 68, 0.28) !important;
+}
+
+.omr-numeric-grid:active {
+  transform: scale(0.99);
+}
+
+.dark .omr-numeric-grid {
+  background-color: #0f172a;
+  border: 1.5px solid transparent !important;
+  background:
+    linear-gradient(#0f172a, #0f172a) padding-box,
+    linear-gradient(135deg, rgba(244, 63, 94, 0.8) 0%, rgba(56, 189, 248, 0.75) 100%) border-box !important;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.15) !important;
+  transition: all 0.25s ease;
+}
+
+.dark .omr-numeric-grid:hover {
+  background:
+    linear-gradient(#0f172a, #0f172a) padding-box,
+    linear-gradient(135deg, #f43f5e 0%, #38bdf8 50%, #fb7185 100%) border-box !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35), 0 0 8px rgba(244, 63, 94, 0.3) !important;
+}
+
+.omr-numeric-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1.5px;
+  flex: 0 0 auto;
+  width: 19px;
+  /* Üstdəki A-E dairələri ilə tam eyni ölçü */
+}
+
+.omr-numeric-box {
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid #94a3b8;
+  border-radius: 3px;
+  background-color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  color: #0f172a;
+  outline: none;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.omr-numeric-box:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 1px #4f46e5;
+}
+
+.omr-numeric-bubble {
+  width: 19px !important;
+  height: 19px !important;
+  min-width: 19px !important;
+  min-height: 19px !important;
+  max-width: 19px !important;
+  max-height: 19px !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-weight: 800;
+  font-size: 10px !important;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  padding: 0 !important;
+  transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+  box-sizing: border-box !important;
+  transform: none !important;
+}
+
+.omr-numeric-bubble:hover:not(.omr-selected) {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+  box-shadow: none !important;
+  outline: none !important;
+  transform: none !important;
+}
+
+.omr-numeric-bubble:active {
+  transform: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.omr-numeric-bubble:focus,
+.omr-numeric-bubble:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.omr-numeric-bubble.omr-selected {
+  width: 19px !important;
+  height: 19px !important;
+  min-width: 19px !important;
+  min-height: 19px !important;
+  max-width: 19px !important;
+  max-height: 19px !important;
+  background-color: #059669 !important;
+  border: 1.5px solid #047857 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  outline: none !important;
+  transform: none !important;
+  padding: 0 !important;
+}
+
+.dark .omr-numeric-bubble {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.dark .omr-numeric-bubble:hover:not(.omr-selected) {
+  background-color: #334155;
+  border-color: #64748b;
+  color: #ffffff;
+  box-shadow: none !important;
+  outline: none !important;
+  transform: none !important;
+}
+
+.dark .omr-numeric-bubble.omr-selected {
+  background-color: #059669 !important;
+  border-color: #34d399 !important;
+  color: #ffffff !important;
+  transform: none !important;
+}
+
+.dark .omr-numeric-grid {
+  background-color: #0c1a2e;
+  border: 1.5px dashed #ef4444 !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.18) !important;
+}
+
+.dark .omr-numeric-box {
+  background-color: #0f172a;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+/* ==============================================================
+   MÜSTƏQİL SCROLL KONTEYNERİ (Tələb 9: PDF və OMR üçün təcrid olunmuş sürüşmə)
+   ============================================================== */
+.independent-scroll {
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  min-height: 0 !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ==============================================================
+   ATROQ EDUCATION / EDUNEX – PREMIUM EDTECH & SAAS DİZAYN SİSTEMİ
+   Təmiz Ağ (#ffffff), Dərin Göy (Navy Slate #0f172a) və
+   Luminous Firuzəyi / Kian (#0891b2, #06b6d4) Ahəngi
+   (Yalnız html:not(.dark) rejimində tətbiq olunur)
+   ============================================================== */
+html:not(.dark) {
+  color-scheme: light;
+}
+
+html:not(.dark),
+html:not(.dark) body,
+html:not(.dark) #root {
+  background-color: #F3F7FD !important;
+  background-image: linear-gradient(180deg, #F6FAFF 0%, #EEF4FC 100%) !important;
+  color: #0F172A !important;
+}
+
+html:not(.dark) .app-root-shell,
+html:not(.dark) .app-main-container {
+  background-color: #F3F7FD !important;
+  background-image: linear-gradient(180deg, #F6FAFF 0%, #EEF4FC 100%) !important;
+  color: #0F172A !important;
+}
+
+/* Modals & Popups backdrop in Light Mode */
+html:not(.dark) .fixed.inset-0.bg-slate-950\/85,
+html:not(.dark) .fixed.inset-0.bg-slate-900\/80,
+html:not(.dark) .fixed.inset-0.bg-slate-900\/75,
+html:not(.dark) .fixed.inset-0.bg-slate-900\/70,
+html:not(.dark) .fixed.inset-0.bg-slate-900\/60,
+html:not(.dark) .fixed.inset-0.bg-slate-900\/50,
+html:not(.dark) .fixed.inset-0.bg-black\/60,
+html:not(.dark) .fixed.inset-0.bg-black\/50 {
+  background-color: rgba(15, 23, 42, 0.45) !important;
+  backdrop-filter: blur(6px) !important;
+}
+
+/* Bütün kartlar və panellər İşıqlı rejimdə: Buzlu Şüşə (Ice-Blue Glassmorphism) */
+html:not(.dark) .bg-slate-900:not([data-keep-dark="true"]),
+html:not(.dark) .bg-slate-950:not([data-keep-dark="true"]),
+html:not(.dark) div[class*="bg-slate-900"]:not([data-keep-dark="true"]),
+html:not(.dark) section[class*="bg-slate-900"]:not([data-keep-dark="true"]) {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: #173B5E;
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Tünd haşiyələrin zərif şüşə haşiyələri ilə əvəzlənməsi (İşıqlı rejimdə) */
+html:not(.dark) .border-slate-800,
+html:not(.dark) .border-slate-800\/80,
+html:not(.dark) .border-slate-800\/70,
+html:not(.dark) .border-slate-800\/60,
+html:not(.dark) .border-slate-700,
+html:not(.dark) .border-slate-700\/80 {
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* Kart daxili başlıqlar İşıqlı rejimdə: Tünd Göy (#17324D) */
+html:not(.dark) h1,
+html:not(.dark) h2,
+html:not(.dark) h3,
+html:not(.dark) h4,
+html:not(.dark) h5,
+html:not(.dark) h6 {
+  color: #17324D;
+}
+
+/* İkinci dərəcəli mətnlər (#718096) */
+html:not(.dark) .text-slate-500,
+html:not(.dark) .text-slate-400 {
+  color: #718096;
+}
+
+/* ==============================================================
+   CƏDVƏLLƏR (TABLES): MÜASİR EDTECH & SAAS STANDARTI
+   İşıqlı rejimdə: Zərif açıq başlıq (#f8fafc), təmiz ağ sətirlər (#ffffff),
+   oxunaqlı şriftlər və zərif hover effekti
+   ============================================================== */
+html:not(.dark) table thead,
+html:not(.dark) table thead tr,
+html:not(.dark) table thead th {
+  background: rgba(234, 245, 252, 0.78) !important;
+  color: #173B5E !important;
+  font-weight: 700 !important;
+  border-bottom: 1.5px solid rgba(197, 229, 245, 0.9) !important;
+  text-transform: uppercase !important;
+  font-size: 0.75rem !important;
+  letter-spacing: 0.04em !important;
+}
+
+html:not(.dark) table thead th * {
+  color: #173B5E !important;
+}
+
+html:not(.dark) table thead th input[type="checkbox"] {
+  accent-color: #0284c7 !important;
+}
+
+html:not(.dark) table tbody tr {
+  background: rgba(255, 255, 255, 0.52) !important;
+  color: #173B5E !important;
+  border-bottom: 1px solid rgba(197, 229, 245, 0.55) !important;
+  transition: background-color 0.15s ease !important;
+}
+
+html:not(.dark) table tbody tr:nth-child(even) {
+  background: rgba(234, 245, 252, 0.45) !important;
+}
+
+html:not(.dark) table tbody tr:hover {
+  background: rgba(197, 229, 245, 0.5) !important;
+}
+
+html:not(.dark) table tbody td {
+  color: #173B5E !important;
+}
+
+/* Düymələr İşıqlı rejimdə: Apple iOS #007AFF və Liquid Glass keçidləri */
+html:not(.dark) button.bg-blue-600,
+html:not(.dark) button.bg-indigo-600 {
+  background: linear-gradient(180deg, #0A84FF 0%, #007AFF 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 122, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  transition: transform 0.14s ease, box-shadow 0.18s ease !important;
+}
+
+html:not(.dark) button.bg-blue-600:hover,
+html:not(.dark) button.bg-indigo-600:hover {
+  background: linear-gradient(180deg, #007AFF 0%, #0066D6 100%) !important;
+  box-shadow: 0 6px 20px rgba(0, 122, 255, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+}
+
+html:not(.dark) button:active {
+  transform: scale(0.98);
+}
+
+html:not(.dark) button.bg-slate-800,
+html:not(.dark) button.bg-slate-100,
+html:not(.dark) button.bg-slate-50 {
+  background: rgba(255, 255, 255, 0.72);
+  color: #17324D;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+}
+
+html:not(.dark) button.bg-slate-800:hover,
+html:not(.dark) button.bg-slate-100:hover,
+html:not(.dark) button.bg-slate-50:hover {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 122, 255, 0.35);
+  color: #17324D;
+}
+
+/* Forma elementləri İşıqlı rejimdə: iOS Liquid Glass giriş sahələri (GPU-dostu) */
+html:not(.dark) input:not([type="checkbox"]):not([type="radio"]),
+html:not(.dark) select,
+html:not(.dark) textarea {
+  background: rgba(255, 255, 255, 0.76) !important;
+  border: 1px solid rgba(203, 213, 225, 0.85) !important;
+  border-radius: 14px !important;
+  color: #17324D !important;
+  box-shadow: 0 2px 6px rgba(23, 50, 77, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+html:not(.dark) input:focus,
+html:not(.dark) select:focus,
+html:not(.dark) textarea:focus {
+  border-color: #007AFF !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.16) !important;
+}
+
+html:not(.dark) input::placeholder,
+html:not(.dark) textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* ==============================================================
+   DARK MODE NİZAMLAMALARI (QARANLIQ VƏ KOSMİK/UZAYLI REJİM)
+   Uzaylı rəngi: Dərin kosmik qara-göy fon, elektrik kian, sirli bənövşəyi,
+   indigo və neon zümrüd dalğalarının ahəngdar kosmik qarışığı
+   ============================================================== */
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark,
+html.dark body,
+html.dark #root,
+html.dark .app-root-shell,
+html.dark div[class*="h-screen"],
+html.dark div[class*="min-h-screen"],
+html.dark div.bg-\[\#f0f7fd\],
+html.dark div.bg-\[\#eef6fc\],
+html.dark main.bg-\[\#f0f7fd\],
+html.dark *[class*="bg-[#f0f7fd]"],
+html.dark *[class*="bg-[#eef6fc]"] {
+  background-color: #0b0f19 !important;
+  background-image: radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.06) 0%, transparent 60%) !important;
+  background-attachment: fixed !important;
+  background-size: cover !important;
+  color: #f8fafc !important;
+}
+
+html.dark main,
+html.dark .app-main-container {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Qaranlıq rejimdə ağ kartlar və panellər: Dərin kosmik şüşə dizaynı */
+html.dark .bg-white:not([data-keep-white="true"]),
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .bg-sky-50,
+html.dark .bg-sky-50\/50,
+html.dark div[class*="bg-sky-50"],
+html.dark div[class*="bg-slate-50"],
+html.dark div[class*="bg-slate-100"],
+html.dark div[class*="dark:bg-slate-900"],
+html.dark div[class*="dark:bg-slate-950"],
+html.dark section[class*="dark:bg-slate-900"] {
+  background-color: #111827 !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Haşiyələrin zərif tünd tonlara keçidi */
+html.dark .border-sky-100,
+html.dark .border-sky-200,
+html.dark .border-slate-100,
+html.dark .border-slate-200 {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Şrift rənglərinin qaranlıq rejimdə işıqlı və oxunaqlı olması */
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark h4,
+html.dark h5,
+html.dark h6 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-sky-950,
+html.dark .text-blue-900 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+/* Qaranlıq rejimdə cədvəllər: Müasir SaaS standartı */
+html.dark table thead,
+html.dark table thead tr,
+html.dark table thead th {
+  background-color: #0f172a !important;
+  color: #94a3b8 !important;
+  font-weight: 700 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  text-transform: uppercase !important;
+  font-size: 0.75rem !important;
+  letter-spacing: 0.04em !important;
+}
+
+html.dark table thead th * {
+  color: #94a3b8 !important;
+}
+
+html.dark table tbody tr {
+  background-color: #111827 !important;
+  color: #f1f5f9 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+  transition: background-color 0.15s ease !important;
+}
+
+html.dark table tbody tr:nth-child(even) {
+  background-color: rgba(23, 31, 50, 0.6) !important;
+}
+
+html.dark table tbody tr:hover {
+  background-color: rgba(30, 41, 75, 0.8) !important;
+}
+
+html.dark table tbody td {
+  color: #cbd5e1 !important;
+}
+
+/* Qaranlıq rejimdə forma elementləri (input, select, textarea) */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: rgba(15, 23, 42, 0.9) !important;
+  border: 1px solid rgba(56, 189, 248, 0.25) !important;
+  color: #f8fafc !important;
+}
+
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: #38bdf8 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25) !important;
+}
+
+/* Qaranlıq rejimdə sürüşdürmə zolaqları */
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.25);
+  border-radius: 9999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.45);
+}
+
+/* ==============================================================
+   MENYU VƏ DÜYMƏLƏR ÜÇÜN ÇƏRÇİVƏ VƏ HOVER
+   ============================================================== */
+.dark-tricolor-border {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Dark Mode Tricolor Border (Göy, Qırmızı, Sarı) */
+html.dark .dark-tricolor-border::before,
+html.dark .sidebar-menu-btn::before,
+html.dark .mega-menu-cat-btn::before,
+html.dark .mega-menu-sub-card::before,
+html.dark .nav-menu-btn::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, #1e40af 0%, #1d4ed8 28%, #dc2626 62%, #f59e0b 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 25;
+}
+
+html.dark .dark-tricolor-border:hover::before,
+html.dark .sidebar-menu-btn:hover::before,
+html.dark .mega-menu-cat-btn:hover::before,
+html.dark .mega-menu-sub-card:hover::before,
+html.dark .nav-menu-btn:hover::before {
+  opacity: 1;
+}
+
+html.dark .dark-tricolor-border:hover,
+html.dark .sidebar-menu-btn:hover,
+html.dark .mega-menu-cat-btn:hover,
+html.dark .mega-menu-sub-card:hover,
+html.dark .nav-menu-btn:hover {
+  box-shadow: 0 0 10px -2px rgba(29, 78, 216, 0.3), 0 0 10px -2px rgba(220, 38, 38, 0.2), 0 0 8px -2px rgba(245, 158, 11, 0.2);
+}
+
+/* Light Mode Menyu Hover effekti */
+html:not(.dark) .dark-tricolor-border:hover,
+html:not(.dark) .sidebar-menu-btn:hover,
+html:not(.dark) .mega-menu-cat-btn:hover,
+html:not(.dark) .mega-menu-sub-card:hover,
+html:not(.dark) .nav-menu-btn:hover {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25) !important;
+}
+
+
+
+/* =========================================================================
+   3D SÜTUN DİAQRAMI (3D Column Bar Chart Styles)
+   ========================================================================= */
+.perspective-stage {
+  perspective: 1200px;
+}
+
+.isometric-floor {
+  transform: rotateX(12deg);
+  transform-style: preserve-3d;
+}
+
+.bar-3d-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  transform-style: preserve-3d;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bar-3d-wrapper:hover {
+  transform: translateY(-8px) scale(1.04);
+}
+
+/* 3D Pillar Front Face */
+.bar-3d-front {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-top-left-radius: 4px;
+  box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* 3D Pillar Top Isometric Lid */
+.bar-3d-top {
+  position: absolute;
+  top: -8px;
+  left: 4px;
+  width: 100%;
+  height: 10px;
+  transform: skewX(-40deg);
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+  filter: brightness(1.35);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.4);
+  z-index: 2;
+}
+
+/* 3D Pillar Right Isometric Side Extrusion */
+.bar-3d-side {
+  position: absolute;
+  top: -4px;
+  right: -8px;
+  width: 8px;
+  height: 100%;
+  transform: skewY(-50deg);
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+  filter: brightness(0.65);
+  z-index: 1;
+}
+
+/* 3D Ambient Floor Shadow */
+.bar-3d-shadow {
+  position: absolute;
+  bottom: -6px;
+  left: -10%;
+  width: 120%;
+  height: 10px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 75%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ==============================================================
+   MICROSOFT WORD EQUATION FORMATTING (EDUNEX MATH ENGINE)
+   ============================================================== */
+
+/* Word-style Inline Equation Box (Fonsuz və Çərçivəsiz Təmiz Riyazi İfadə) */
+.word-equation-math {
+  display: inline-flex;
+  align-items: baseline;
+  vertical-align: -0.08em;
+  margin: 0 2px;
+  padding: 0 2px;
+  border-radius: 0;
+  background-color: transparent;
+  border: none;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  font-family: 'KaTeX_Math', 'KaTeX_Main', 'Cambria Math', 'STIX Two Math', Georgia, serif;
+}
+
+.word-equation-math:hover {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.dark .word-equation-math {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.dark .word-equation-math:hover {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+/* Word-style Display Equation Block */
+.word-equation-display {
+  display: block;
+  text-align: center;
+  margin: 10px 0;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background-color: rgba(99, 102, 241, 0.03);
+  border: 1px solid rgba(99, 102, 241, 0.1);
+  overflow-x: auto;
+}
+
+.dark .word-equation-display {
+  background-color: rgba(99, 102, 241, 0.08);
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+/* KaTeX Refinements to match Microsoft Word Equation Typography */
+.katex {
+  font-size: 1.15em !important;
+  text-rendering: geometricPrecision;
+  color: inherit;
+}
+
+.word-equation-math .katex {
+  font-size: 1.18em !important;
+}
+
+.word-equation-display .katex {
+  font-size: 1.3em !important;
+}
+
+/* Sual və cavab bölmələrində riyazi formulların ölçüsü (+2.5px) və aydın/kəskin görünüş */
+.inline-math-container .katex,
+.option-math-large .katex,
+.katex-option-large .katex {
+  font-size: calc(1em + 2.5px) !important;
+  line-height: 1.5;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Kəsr (.mfrac) olan riyazi ifadələr və surət/məxrəc daha iri və gözəçarpan olsun (+5.5px) */
+.inline-math-container .katex:has(.mfrac),
+.option-math-large .katex:has(.mfrac),
+.katex-option-large .katex:has(.mfrac) {
+  font-size: calc(1em + 5.5px) !important;
+  line-height: 1.65;
+}
+
+.inline-math-container .katex .mfrac .sizing.reset-size6.size3,
+.inline-math-container .katex .mfrac .sizing.reset-size6.size2,
+.option-math-large .katex .mfrac .sizing.reset-size6.size3,
+.option-math-large .katex .mfrac .sizing.reset-size6.size2 {
+  font-size: 0.92em !important;
+}
+
+/* Crisp, Solid Fraction Bars */
+.katex .mfrac .frac-line {
+  border-bottom-width: 0.08em !important;
+  border-bottom-color: currentColor !important;
+}
+
+.katex .mfrac {
+  padding: 0.22em 0.14em !important;
+}
+
+/* Kəsr surəti və məxrəci ilə kəsr xətti arasındakı boşluğu ~1.5x artır */
+.katex .mfrac>.vlist-t>.vlist-r:first-child>.vlist>span:first-child {
+  transform: translateY(0.15em);
+}
+
+.katex .mfrac>.vlist-t>.vlist-r:first-child>.vlist>span:nth-child(3) {
+  transform: translateY(-0.15em);
+}
+
+/* Sharp Root Radicals and Vinculum Bars */
+.katex .sqrt .sqrt-sign {
+  fill: currentColor !important;
+}
+
+/* Summation, Integral and Product Limits positioning */
+.katex .mop {
+  vertical-align: 0em;
+}
+
+/* High-contrast and clean typography */
+.katex-html {
+  overflow: visible;
+}
+
+/* MathLive Context Menu və Menyu Düymələrini gizlət */
+math-field::part(menu-toggle),
+math-field::part(virtual-keyboard-toggle) {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.ML__menu,
+.ML__popover,
+.ui-menu,
+[role="menu"].ML__menu,
+div.ML__popover,
+div.ML__menu {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ==============================================================
+   ATROQ EDUCATION / EDUNEX - MÜASİR EDTECH & SAAS DİZAYN SİSTEMİ
+   Ağ, Tünd Göy (Deep Navy) və Luminous Firuzəyi (Turquoise/Cyan) Ahəngi
+   ============================================================== */
+
+:root {
+  --atroq-navy-950: #080c16;
+  --atroq-navy-900: #0f172a;
+  --atroq-navy-800: #1e293b;
+  --atroq-cyan-500: #06b6d4;
+  --atroq-cyan-600: #0891b2;
+  --atroq-teal-500: #14b8a6;
+  --atroq-teal-600: #0d9488;
+  --atroq-sky-500: #0ea5e9;
+  --atroq-sky-600: #0284c7;
+}
+
+/* ==============================================================
+   ATROQ Education / EDUNEXT — Financial Exchange Terminal (Birja) Design System
+   (TradingView / Binance Pro inspired: 1px hairline grids, #0B0E11 dark,
+   #FFFFFF crisp panels, #2962FF / #0ECB81 / #F0B90B accents, tabular-nums)
+   ============================================================== */
+:root {
+  --harmony-accent: #1677FF;
+  --harmony-accent-light: #3B93FF;
+  --birja-bull: #16A34A;
+  --birja-bear: #F6465D;
+  --birja-gold: #F59E0B;
+  --glass-bg: #FFFFFF;
+  --glass-bg-strong: #FFFFFF;
+  --glass-border: #E6EFFA;
+  --glass-shadow: 0 8px 28px -10px rgba(22, 82, 168, 0.09), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --glass-blur: blur(8px);
+}
+
+.dark {
+  --harmony-accent: #1A84FF;
+  --harmony-accent-light: #60A9FF;
+  --birja-bull: #22C55E;
+  --birja-bear: #F6465D;
+  --birja-gold: #F59E0B;
+  --glass-bg: #141F36;
+  --glass-bg-strong: #17233D;
+  --glass-border: rgba(148, 184, 238, 0.14);
+  --glass-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  --glass-blur: blur(8px);
+}
+
+table td,
+table th,
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes harmonyPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+main > div {
+  animation: harmonyPageEnter 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Vahid Lingora Frosted / Crisp Card Stilləri (.atroq-card, .atroq-card-hover) */
+.atroq-card {
+  background: #FFFFFF;
+  border: 1px solid #E6EFFA;
+  border-radius: 22px;
+  box-shadow: 0 8px 28px -10px rgba(22, 82, 168, 0.09), 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.dark .atroq-card {
+  background: #141F36;
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(148, 184, 238, 0.14);
+  border-radius: 22px;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.45);
+}
+
+.atroq-card-hover {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.atroq-card-hover:hover {
+  transform: translateY(-1px);
+  border-color: rgba(22, 119, 255, 0.35) !important;
+  box-shadow: 0 14px 34px -10px rgba(22, 119, 255, 0.16) !important;
+}
+
+.dark .atroq-card-hover:hover {
+  transform: translateY(-1px);
+  border-color: rgba(26, 132, 255, 0.45) !important;
+  box-shadow: 0 10px 28px -8px rgba(26, 132, 255, 0.22) !important;
+}
+
+/* Platform-wide Frosted Glass for Cards, Tables, Panels & Modals (Screen Only) */
+@media screen {
+  html:not(.dark) aside {
+    background: #FFFFFF !important;
+    border-color: #E6EFFA !important;
+    box-shadow: none !important;
+  }
+
+  html:not(.dark) header {
+    background: rgba(246, 250, 255, 0.9) !important;
+    border-color: #E6EFFA !important;
+    box-shadow: none !important;
+  }
+
+  html.dark aside,
+  html.dark header {
+    background: #111B30 !important;
+    border-color: rgba(148, 184, 238, 0.12) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  /* Dropdownlar və menyular (Birja Terminal) */
+  html:not(.dark) header .absolute[class*="bg-white"],
+  html:not(.dark) aside .absolute[class*="bg-white"] {
+    background: #FFFFFF !important;
+    border: 1px solid #DDE3EC !important;
+    border-radius: 10px !important;
+    box-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.14) !important;
+  }
+
+  html:not(.dark) main .bg-white.rounded-2xl,
+  html:not(.dark) main .bg-white.rounded-3xl,
+  html:not(.dark) main .bg-white.rounded-xl {
+    background: var(--glass-bg) !important;
+    border-color: var(--glass-border) !important;
+    box-shadow: var(--glass-shadow) !important;
+  }
+
+  html:not(.dark) main .bg-slate-50.rounded-2xl,
+  html:not(.dark) main .bg-slate-50.rounded-xl {
+    background: #F8FAFC !important;
+    border-color: #E2E8F0 !important;
+  }
+
+  html.dark main .dark\:bg-slate-900.rounded-2xl,
+  html.dark main .dark\:bg-slate-900.rounded-3xl,
+  html.dark main .dark\:bg-slate-900\/80.rounded-2xl,
+  html.dark main .dark\:bg-slate-900\/90.rounded-2xl,
+  html.dark main .dark\:bg-\[\#111827\].rounded-2xl {
+    background: var(--glass-bg) !important;
+    border-color: var(--glass-border) !important;
+    box-shadow: var(--glass-shadow) !important;
+  }
+
+  /* Modals */
+  html:not(.dark) .fixed.inset-0 > .bg-white {
+    background: #FFFFFF !important;
+    border: 1px solid #DDE3EC !important;
+    border-radius: 14px !important;
+  }
+
+  html.dark .fixed.inset-0 > .dark\:bg-slate-900 {
+    background: #14181F !important;
+    border: 1px solid #2B3139 !important;
+    border-radius: 14px !important;
+  }
+
+  /* Birja Cədvəlləri (Exchange Orderbook / Market Grid) */
+  table thead {
+    background: #F1F5F9 !important;
+    border-bottom: 1px solid #DDE3EC !important;
+  }
+
+  .dark table thead {
+    background: #181A20 !important;
+    border-bottom: 1px solid #2B3139 !important;
+  }
+
+  table tbody tr:hover {
+    background: rgba(41, 98, 255, 0.045) !important;
+  }
+
+  .dark table tbody tr:hover {
+    background: rgba(14, 203, 129, 0.06) !important;
+  }
+}
+
+/* Birja Primary Düymə (#2962FF Terminal Blue) */
+.atroq-btn-primary {
+  background: linear-gradient(180deg, #2962FF 0%, #1E53E5 100%) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  border-radius: 10px;
+  padding: 0.5rem 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-shadow: 0 2px 8px rgba(41, 98, 255, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  outline: none;
+}
+
+.atroq-btn-primary:hover {
+  background: linear-gradient(180deg, #1E53E5 0%, #1848CC 100%) !important;
+  box-shadow: 0 4px 14px rgba(41, 98, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+.atroq-btn-primary:active {
+  transform: scale(0.98);
+}
+
+/* Secondary Düymə (Şəffaf ağ-mavi Liquid Glass) */
+.atroq-btn-secondary {
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(12px);
+  color: #17324D;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  font-weight: 600;
+  border-radius: 14px;
+  padding: 0.5rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.dark .atroq-btn-secondary {
+  background-color: #1e293b;
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Şablon düymələri (Buraxılış, I-IV Qrup) — İncə 1px çərçivə, aydın Hover & Aktiv */
+button.atroq-preset-btn:hover:not(.is-active) {
+  border-width: 1px !important;
+  border-color: #38bdf8 !important;
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+}
+
+.dark button.atroq-preset-btn:hover:not(.is-active) {
+  border-width: 1px !important;
+  border-color: #38bdf8 !important;
+  background: rgba(56, 189, 248, 0.22) !important;
+  color: #e0f2fe !important;
+}
+
+button.atroq-preset-btn.is-active {
+  border-width: 1px !important;
+  border-color: #60a5fa !important;
+  background: #007aff !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.35) !important;
+}
+
+.atroq-btn-secondary:hover {
+  background-color: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+.dark /* Şablon düymələri (Buraxılış, I-IV Qrup) — İncə 1px çərçivə, aydın Hover & Aktiv */
+button.atroq-preset-btn:hover:not(.is-active) {
+  border-width: 1px !important;
+  border-color: #38bdf8 !important;
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+}
+
+.dark button.atroq-preset-btn:hover:not(.is-active) {
+  border-width: 1px !important;
+  border-color: #38bdf8 !important;
+  background: rgba(56, 189, 248, 0.22) !important;
+  color: #e0f2fe !important;
+}
+
+button.atroq-preset-btn.is-active {
+  border-width: 1px !important;
+  border-color: #60a5fa !important;
+  background: #007aff !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.35) !important;
+}
+
+.atroq-btn-secondary:hover {
+  background-color: #334155;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* Vahid İnput və Form Sahələri */
+.atroq-input {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.875rem;
+  color: #0f172a;
+  outline: none;
+  transition: all 0.18s ease;
+  width: 100%;
+}
+
+.dark .atroq-input {
+  background-color: #0f172a;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+.atroq-input:focus {
+  border-color: #06b6d4 !important;
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18) !important;
+}
+
+/* Vahid Badge (Nişan) Stilləri */
+.atroq-badge-cyan {
+  background-color: rgba(6, 182, 212, 0.1);
+  color: #0891b2;
+  border: 1px solid rgba(6, 182, 212, 0.3);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.dark .atroq-badge-cyan {
+  background-color: rgba(6, 182, 212, 0.16);
+  color: #22d3ee;
+  border-color: rgba(6, 182, 212, 0.4);
+}
+
+/* Podium Reytinq Nişanları (1-ci, 2-ci, 3-cü Yerlər üçün) */
+.atroq-rank-1 {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  color: #ffffff !important;
+  font-weight: 900;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.45);
+}
+
+.atroq-rank-2 {
+  background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%) !important;
+  color: #ffffff !important;
+  font-weight: 900;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(100, 116, 139, 0.45);
+}
+
+.atroq-rank-3 {
+  background: linear-gradient(135deg, #b45309 0%, #78350f 100%) !important;
+  color: #ffffff !important;
+  font-weight: 900;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(180, 83, 9, 0.45);
+}
+
+/* Vahid SaaS Metrik/Statistik Kartı */
+.atroq-stat-card {
+  border-radius: 1rem;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Glassmorphism Header */
+.atroq-glass-header {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* HarmonyOS Frosted Glass Group & Center-Out Bottom Light Line */
+.harmony-glass-group {
+  border-width: 1px;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.harmony-glass-item {
+  position: relative;
+  transition: color 0.2s ease;
+}
+
+.harmony-glass-item::after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  width: 72%;
+  height: 2px;
+  border-radius: 9999px;
+  transform: translateX(-50%) scaleX(0);
+  transform-origin: center;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, #0ea5e9, #06b6d4, transparent);
+  box-shadow: 0 0 8px rgba(6, 182, 212, 0.55);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+  pointer-events: none;
+}
+
+.dark .harmony-glass-item::after {
+  background: linear-gradient(90deg, transparent, #38bdf8, #22d3ee, transparent);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.75);
+}
+
+.harmony-glass-item:not(:disabled):hover::after {
+  transform: translateX(-50%) scaleX(1);
+  opacity: 0.9;
+}
+
+.harmony-glass-item-active::after {
+  transform: translateX(-50%) scaleX(1);
+  opacity: 1;
+  box-shadow: 0 0 10px rgba(14, 165, 233, 0.7);
+}
+
+.dark .harmony-glass-item-active::after {
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.9);
+}
+
+/* Global crisp text & visual clarity */
+html, body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}

@@ -1,0 +1,35 @@
+{
+  "name": "atroq-education-desktop",
+  "version": "2.5.0",
+  "description": "ATROQ Education Desktop Application",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "az.atroq.education",
+    "productName": "ATROQ Education",
+    "directories": {
+      "output": "dist-win"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ATROQ Education",
+      "artifactName": "ATROQ-Education-Setup.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}
