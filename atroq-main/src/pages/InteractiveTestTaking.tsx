@@ -16,6 +16,7 @@ import confetti from 'canvas-confetti';
 import { cleanQuestionTextForDisplay } from '../lib/aiTestGenerator';
 import { MatchingStudentWidget } from '../components/MatchingStudentWidget';
 import { evaluateMatchingQuestion, formatMatchingSummary } from '../lib/matchingUtils';
+import { ExamProctor } from '../components/assistant/ExamProctor';
 
 /** Returns true when a question requires a written/numeric input rather than multiple-choice options. */
 function isOpenQuestion(q: Question): boolean {
@@ -69,11 +70,15 @@ import {
   Users,
   Calculator,
   Headphones,
-  Medal
+  ChevronDown,
+  Camera,
+  Medal,
+  Crown
 } from 'lucide-react';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 // Configure pdfjs worker to local public path
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const DIGIT_ROWS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ','];
 
@@ -253,6 +258,7 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
   const [examResult, setExamResult] = useState<any>(null);
   const [situationEvaluations, setSituationEvaluations] = useState<Record<string, SituationEvaluationResult>>({});
   const [resultActiveTab, setResultActiveTab] = useState<'overview' | 'ranking' | 'questions'>('overview');
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'correct' | 'wrong' | 'blank'>('all');
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
@@ -421,7 +427,7 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
         .catch(err => {
           console.warn('Could not parse Word document, falling back to sample PDF', err);
           setDocType('pdf');
-          pdfjsLib.getDocument('/sample_exam.pdf').promise.then(
+          pdfjsLib.getDocument({ url: '/sample_exam.pdf' }).promise.then(
             (fallbackDoc) => {
               setPdfDoc(fallbackDoc);
               setTotalPages(fallbackDoc.numPages);
@@ -433,7 +439,7 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
         });
     } else {
       setDocType('pdf');
-      pdfjsLib.getDocument(targetUrl).promise.then(
+      pdfjsLib.getDocument({ url: targetUrl }).promise.then(
         (doc) => {
           setPdfDoc(doc);
           setTotalPages(doc.numPages);
@@ -442,7 +448,7 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
         },
         (err) => {
           console.warn('Could not load specific PDF, trying fallback /sample_exam.pdf', err);
-          pdfjsLib.getDocument('/sample_exam.pdf').promise.then(
+          pdfjsLib.getDocument({ url: '/sample_exam.pdf' }).promise.then(
             (fallbackDoc) => {
               setPdfDoc(fallbackDoc);
               setTotalPages(fallbackDoc.numPages);
@@ -672,7 +678,11 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
         session_id: finalSessionId,
         score: typeof res?.score === 'number' ? (res.score + situationScoreBonus) : computedScore,
         total_points: test?.total_points || (totalQ * 4),
-        percentage: exactPercentage,
+        percentage: typeof res?.correct_count === 'number'
+          ? parseFloat(((res.correct_count / totalQ) * 100).toFixed(1))
+          : exactPercentage,
+        max_score: typeof res?.max_score === 'number' ? res.max_score : undefined,
+        details: Array.isArray(res?.details) ? res.details : undefined,
         correct_count: typeof res?.correct_count === 'number' ? res.correct_count : computedCorrect,
         incorrect_count: typeof res?.incorrect_count === 'number' ? res.incorrect_count : computedIncorrect,
         blank_count: typeof res?.blank_count === 'number' ? res.blank_count : computedBlank,
@@ -787,46 +797,6 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
           list.push(currentUserEntry);
         }
 
-        // Add realistic regional peer benchmarking if few records exist
-        if (list.length < 6) {
-          const peerBenchmarks = [
-            { name: 'Nihad', surname: 'Həsənov', school: 'Heydər Əliyev adına Hərbi Lisey', district: 'Naxçıvan şəhəri', correctRatio: 0.92 },
-            { name: 'Ayan', surname: 'Məmmədova', school: '1 nömrəli tam orta məktəb', district: 'Babək rayonu', correctRatio: 0.84 },
-            { name: 'Murad', surname: 'Quliyev', school: 'Şərur şəhər 1 nömrəli məktəb', district: 'Şərur rayonu', correctRatio: 0.76 },
-            { name: 'Fidan', surname: 'Əliyeva', school: 'Ordubad şəhər 3 nömrəli məktəb', district: 'Ordubad rayonu', correctRatio: 0.68 },
-            { name: 'Tural', surname: 'Zeynalov', school: 'Culfa şəhər 2 nömrəli məktəb', district: 'Culfa rayonu', correctRatio: 0.60 },
-            { name: 'Zəhra', surname: 'İsmayılova', school: 'Şahbuz şəhər 1 nömrəli məktəb', district: 'Şahbuz rayonu', correctRatio: 0.52 },
-          ];
-
-          peerBenchmarks.forEach((p, idx) => {
-            if (!list.some(e => e.student_name === p.name && e.student_surname === p.surname)) {
-              const pCorrect = Math.max(1, Math.round(totalQ * p.correctRatio));
-              const pIncorrect = Math.max(0, Math.round((totalQ - pCorrect) * 0.7));
-              const pBlank = Math.max(0, totalQ - (pCorrect + pIncorrect));
-              const pScore = pCorrect * 4;
-              const pPercentage = parseFloat(((pCorrect / totalQ) * 100).toFixed(1));
-
-              list.push({
-                id: `peer-${idx + 1}`,
-                student_name: p.name,
-                student_surname: p.surname,
-                school_name: p.school,
-                district: p.district,
-                grade: selectedGrade || 'IX sinif',
-                class_name: 'A',
-                score: pScore,
-                percentage: pPercentage,
-                correct_count: pCorrect,
-                incorrect_count: pIncorrect,
-                blank_count: pBlank,
-                duration_seconds: 1200 + idx * 150,
-                completed_at: new Date(Date.now() - (idx + 1) * 3600000).toISOString(),
-                isCurrentUser: false,
-              });
-            }
-          });
-        }
-
         // Sort by score DESC, percentage DESC, duration ASC
         list.sort((a, b) => {
           if (b.score !== a.score) return b.score - a.score;
@@ -835,8 +805,10 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
         });
 
         // Set ranks
+        // Faiz hamı üçün eyni qaydada: düzgün / ümumi sual × 100
         const ranked = list.map((item, idx) => ({
           ...item,
+          percentage: parseFloat((((item.correct_count ?? 0) / totalQ) * 100).toFixed(1)),
           rank: idx + 1,
           isCurrentUser: item.isCurrentUser || item.id === currentSessionId,
         }));
@@ -916,188 +888,137 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
     questions.find(q => q.listening_passage)?.listening_passage ||
     '';
 
-  // 1. Initial State: Name Prompt Screen (Kompakt və Zərif Şagird Qeydiyyatı)
+  // 1. Şagird qeydiyyatı (sadə forma)
   if (!isExamStarted) {
+    const FIELD = 'w-full h-11 px-3.5 text-sm bg-white dark:bg-[#0D1526] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] rounded-xl font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#1677FF] focus:ring-4 focus:ring-[#1677FF]/10 transition-[border-color,box-shadow]';
+    const LABEL = 'text-[13px] font-semibold text-slate-600 dark:text-slate-300 block mb-1.5';
+    const SELECT = `${FIELD} appearance-none pr-10 cursor-pointer`;
+    const selectWrap = (el: React.ReactNode) => (
+      <div className="relative">
+        {el}
+        <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+      </div>
+    );
     return (
-      <div className="min-h-screen bg-[#f0f7fd] dark:bg-[#090e17] flex items-center justify-center p-3 sm:p-4">
-        <div className="atroq-card shadow-xl max-w-md w-full p-4 sm:p-5 animate-in fade-in zoom-in-95">
-          {/* Header: Compact Icon + Test Info */}
-          <div className="flex items-start gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-600 to-sky-600 text-white flex items-center justify-center shadow-md shadow-cyan-200 dark:shadow-none shrink-0 mt-0.5">
-              <GraduationCap className="w-6 h-6" />
-            </div>
-            <div className="flex-1 min-w-0 text-left">
-              <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                <span className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 border border-cyan-200/60 dark:border-cyan-800">
-                  {test.exam_model} • {test.subject}
-                </span>
-                <span className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isOmrMode ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                  }`}>
-                  {isOmrMode ? 'OMR Test' : 'İnteraktiv'}
-                </span>
-                {hasAudio && (
-                  <span className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300 flex items-center gap-1">
-                    <Headphones className="w-2.5 h-2.5" />
-                    <span>Listening</span>
-                  </span>
-                )}
-              </div>
-              <h1 className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate" title={test.title}>
-                {test.title}
-              </h1>
-              <div className="flex items-center gap-2 text-[10.5px] text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
-                <span>{questions.length || test.total_questions || 0} sual</span>
-                <span>•</span>
-                <span>{test.duration_minutes} dəq</span>
-                <span>•</span>
-                <span className="text-cyan-600 dark:text-cyan-400 font-bold">{test.total_points || 100} bal</span>
-              </div>
+      <div className="min-h-screen bg-[#F3F7FD] dark:bg-[#0D1526] flex items-center justify-center p-4">
+        <div className="max-w-[480px] w-full rounded-[24px] bg-white dark:bg-[#111B2E] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] shadow-[0_24px_60px_-30px_rgba(22,119,255,0.35)] p-6 sm:p-8">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#EAF3FF] dark:bg-[#1677FF]/15 text-[#1677FF] dark:text-[#60A9FF] grid place-items-center">
+              <GraduationCap className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">İmtahana qeydiyyat</p>
+              <p className="text-xs font-semibold text-[#1677FF] dark:text-[#60A9FF] truncate">
+                {[test.subject, isOmrMode ? 'OMR' : 'İnteraktiv'].filter(Boolean).join(' · ')}
+              </p>
             </div>
           </div>
+          <h1 className="mt-4 text-[28px] leading-tight font-extrabold tracking-tight text-slate-900 dark:text-white break-words" title={test.title}>
+            {test.title}
+          </h1>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-600 dark:text-slate-300">
+            <span className="h-8 px-3 rounded-full bg-[#F3F7FD] dark:bg-white/5 inline-flex items-center gap-1.5"><FileText className="w-4 h-4 text-slate-400" />{questions.length || test.total_questions || 0} sual</span>
+            <span className="h-8 px-3 rounded-full bg-[#F3F7FD] dark:bg-white/5 inline-flex items-center gap-1.5"><Clock className="w-4 h-4 text-slate-400" />{test.duration_minutes} dəqiqə</span>
+            {hasAudio && <span className="h-8 px-3 rounded-full bg-[#F3F7FD] dark:bg-white/5 inline-flex items-center gap-1.5"><Headphones className="w-4 h-4 text-slate-400" />Dinləmə</span>}
+          </div>
+
+          <ul className="mt-5 space-y-2 text-[13px] text-slate-600 dark:text-slate-300">
+            <li className="flex items-start gap-2"><Clock className="w-4 h-4 mt-0.5 shrink-0 text-[#1677FF] dark:text-[#60A9FF]" />Başlayandan sonra vaxt dayanmır.</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-[#1677FF] dark:text-[#60A9FF]" />Cavabların bu cihazda avtomatik yadda saxlanılır.</li>
+            <li className="flex items-start gap-2"><Camera className="w-4 h-4 mt-0.5 shrink-0 text-[#1677FF] dark:text-[#60A9FF]" />Kamera nəzarəti istəyə görədir, görüntü yazılmır.</li>
+          </ul>
 
           {hasAudio && (
-            <div className="p-2.5 bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200 text-xs rounded-xl flex items-center gap-2 font-bold mt-3">
-              <Headphones className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
-              <span>Bu testdə Dinləmə (Listening) audio faylı var. Testə başlayan kimi ekranın yuxarısında audio pleyer aktivləşəcək.</span>
-            </div>
+            <p className="mt-4 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 bg-[#F3F7FD] dark:bg-white/5 rounded-xl px-3.5 py-2.5">
+              Testə başlayanda yuxarıda audio pleyer açılacaq.
+            </p>
           )}
 
-          <form onSubmit={handleStartExam} className="flex flex-col gap-2.5 pt-3 text-left">
-            <div className="text-[10px] font-black uppercase text-cyan-700 dark:text-cyan-400 tracking-wider">
-              Şagird Məlumatları
+          <form onSubmit={handleStartExam} className="mt-6 pt-6 border-t border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] grid grid-cols-2 gap-x-3 gap-y-4 text-left">
+            <p className="col-span-2 -mb-1 text-sm font-bold text-slate-900 dark:text-white">Məlumatların</p>
+            <div>
+              <label className={LABEL} htmlFor="st-name">Ad</label>
+              <input id="st-name" type="text" required value={studentName} onChange={(e) => setStudentName(e.target.value)} autoComplete="given-name" className={FIELD} />
+            </div>
+            <div>
+              <label className={LABEL} htmlFor="st-surname">Soyad</label>
+              <input id="st-surname" type="text" required value={studentSurname} onChange={(e) => setStudentSurname(e.target.value)} autoComplete="family-name" className={FIELD} />
             </div>
 
-            {/* Ad və Soyad (2 sütun) */}
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300 block mb-0.5">
-                  Adınız <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={studentName}
-                  onChange={(e) => setStudentName(e.target.value)}
-                  placeholder="Məsələn: Əli"
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-850 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                />
-              </div>
-              <div>
-                <label className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300 block mb-0.5">
-                  Soyadınız <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={studentSurname}
-                  onChange={(e) => setStudentSurname(e.target.value)}
-                  placeholder="Məsələn: Həsənov"
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-850 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                />
-              </div>
+            <div>
+              <label className={LABEL} htmlFor="st-district">Rayon / şəhər</label>
+              {selectWrap(<select
+                id="st-district"
+                value={selectedDistrict}
+                onChange={(e) => {
+                  const newDist = e.target.value;
+                  setSelectedDistrict(newDist);
+                  const schools = DISTRICT_SCHOOLS[newDist];
+                  if (schools && schools.length > 0) setSelectedSchool(schools[0]);
+                }}
+                className={SELECT}
+              >
+                {NAKHCHIVAN_DISTRICTS.map((d) => (
+                  <option key={d.id} value={d.name}>{d.name}</option>
+                ))}
+              </select>)}
+            </div>
+            <div>
+              <label className={LABEL} htmlFor="st-school">Məktəb</label>
+              {selectWrap(<select id="st-school" value={selectedSchool} onChange={(e) => setSelectedSchool(e.target.value)} className={`${SELECT} truncate`}>
+                {(DISTRICT_SCHOOLS[selectedDistrict] || []).map((sch) => (
+                  <option key={sch} value={sch}>{sch}</option>
+                ))}
+              </select>)}
             </div>
 
-            {/* Rayon və Məktəb (2 sütun) */}
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300 block mb-0.5">
-                  Rayon / Şəhər <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={selectedDistrict}
-                  onChange={(e) => {
-                    const newDist = e.target.value;
-                    setSelectedDistrict(newDist);
-                    const schools = DISTRICT_SCHOOLS[newDist];
-                    if (schools && schools.length > 0) {
-                      setSelectedSchool(schools[0]);
-                    }
-                  }}
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-850 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                >
-                  {NAKHCHIVAN_DISTRICTS.map((d) => (
-                    <option key={d.id} value={d.name}>{d.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300 block mb-0.5 truncate">
-                  Məktəb <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={selectedSchool}
-                  onChange={(e) => setSelectedSchool(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-850 focus:outline-none focus:ring-1 focus:ring-cyan-500 truncate"
-                >
-                  {(DISTRICT_SCHOOLS[selectedDistrict] || []).map((sch) => (
-                    <option key={sch} value={sch}>{sch}</option>
-                  ))}
-                </select>
-              </div>
+            <div>
+              <label className={LABEL} htmlFor="st-grade">Sinif</label>
+              {selectWrap(<select id="st-grade" value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className={SELECT}>
+                {MONITORING_GRADES.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>)}
+            </div>
+            <div>
+              <label className={LABEL} htmlFor="st-group">Qrup <span className="font-normal text-slate-400">(istəyə görə)</span></label>
+              <input id="st-group" type="text" value={className} onChange={(e) => setClassName(e.target.value)} placeholder="9-A" className={FIELD} />
             </div>
 
-            {/* Sinif və Qrup (2 sütun) */}
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300 block mb-0.5">
-                  Monitorinq Sinfi <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={selectedGrade}
-                  onChange={(e) => setSelectedGrade(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-850 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                >
-                  {MONITORING_GRADES.map((g) => (
-                    <option key={g} value={g}>{g}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300 block mb-0.5">
-                  Sinif Qrupu / İndeks
-                </label>
-                <input
-                  type="text"
-                  value={className}
-                  onChange={(e) => setClassName(e.target.value)}
-                  placeholder="Məs: 9-A və ya Qrup 1"
-                  className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-850 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                />
-              </div>
-            </div>
-
-            {/* UTİS Kodu (Kompakt) */}
-            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label className="text-[10.5px] font-bold text-slate-800 dark:text-slate-200">
-                  7 Rəqəmli UTİS Kodu <span className="text-rose-500">*</span>
-                </label>
-                <span className="text-[9.5px] text-slate-400">Təkrar imtahana icazə verilmir</span>
+            <div className="col-span-2">
+              <div className="flex items-baseline justify-between">
+                <label className={LABEL} htmlFor="st-utis">UTİS kodu</label>
+                <span className={`text-xs tabular-nums ${utisCode.length === 7 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-slate-400'}`}>{utisCode.length} / 7</span>
               </div>
               <input
+                id="st-utis"
                 type="text"
+                inputMode="numeric"
                 required
                 maxLength={7}
                 value={utisCode}
                 onChange={(e) => setUtisCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="1048291"
-                className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg font-mono font-bold tracking-widest text-slate-900 dark:text-white text-center focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                placeholder="7 rəqəm"
+                pattern="\d{7}"
+                title="7 rəqəm"
+                className={`${FIELD} font-mono text-base tracking-[0.35em] placeholder:tracking-normal placeholder:font-sans placeholder:text-sm`}
               />
+              <p className="mt-1.5 text-xs text-slate-400">Hər UTİS kodu ilə imtahan bir dəfə verilir.</p>
             </div>
 
             {(!questions || questions.length === 0) && (
-              <div className="p-2.5 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs rounded-xl flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Bu testdə hələlik sual mövcud deyil.</span>
-              </div>
+              <p className="col-span-2 text-[13px] text-amber-700 dark:text-amber-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                Bu testdə hələ sual yoxdur.
+              </p>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="mt-1 w-full py-2.5 bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-700 hover:to-sky-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold text-xs shadow-md shadow-cyan-100 dark:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+              className="col-span-2 mt-2 h-12 w-full rounded-full bg-[#1677FF] hover:bg-[#0F66E6] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 cursor-pointer active:scale-[.975] transition-[background-color,transform]"
             >
-              <span>İmtahana Başla</span>
+              İmtahana başla
               <ChevronRight className="w-4 h-4" />
             </button>
           </form>
@@ -1118,9 +1039,8 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
     // Tələb 3 Rəsmi Hesablama Formulu: (Düzgün cavab sayı / Ümumi sual sayı) × 100
     const finalPercentage = parseFloat(((correctCount / totalQuestions) * 100).toFixed(1));
     const totalEarnedScore = examResult.score ?? (correctCount * 4);
-    const maxScore = test?.total_points || (totalQuestions * 4);
+    const maxScore = examResult.max_score || test?.total_points || (totalQuestions * 4);
     const isPassing = finalPercentage >= 60;
-    const multiSubStats = calculateMultiSubjectStats(questions, answers, test?.grading_rule);
 
     const currentUserRank = leaderboard.find(e => e.isCurrentUser)?.rank || 1;
 
@@ -1133,579 +1053,438 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
       window.location.href = window.location.origin + window.location.pathname;
     };
 
+    // Hər sual üçün bir dəfə qiymətləndirmə (icmal xəritəsi və yoxlanış üçün)
+    const detailMap: Record<string, any> = {};
+    (Array.isArray(examResult.details) ? examResult.details : []).forEach((d: any) => { if (d?.question_id) detailMap[d.question_id] = d; });
+    const reviewRows = questions.map((rawQ, idx) => {
+      const detail = detailMap[rawQ.id];
+      // Serverdən gələn düzgün cavab və izah (təhvildən sonra)
+      const q = detail
+        ? { ...rawQ, correct_answer: detail.correct_answer || rawQ.correct_answer, explanation: detail.explanation || rawQ.explanation, situation_model_answer: detail.model_answer || rawQ.situation_model_answer }
+        : rawQ;
+      const studentAns = (answers[q.id] || '').trim();
+      const isSituation = q.question_type === 'situation';
+      const isMatching = q.question_type === 'matching';
+      const isOpen = isOpenQuestion(q);
+      const ev = situationEvaluations[q.id];
+      const qPoints = q.points || (isSituation ? 6 : 4);
+      let isCorrect = false;
+      let earned = 0;
+      const matchingEval = isMatching ? evaluateMatchingQuestion(q, studentAns) : null;
+      if (isMatching && matchingEval) {
+        earned = matchingEval.earnedPoints;
+        isCorrect = matchingEval.isFullyCorrect || matchingEval.isPartiallyCorrect;
+      } else if (isSituation && ev) {
+        earned = typeof ev.teacher_override_score === 'number' ? ev.teacher_override_score : ev.score;
+        isCorrect = earned > 0;
+      } else if (isOpen) {
+        isCorrect = compareMathAnswers(studentAns, q.correct_answer || '');
+        earned = isCorrect ? qPoints : 0;
+      } else {
+        isCorrect = !!studentAns && studentAns.toUpperCase() === (q.correct_answer || '').trim().toUpperCase();
+        earned = isCorrect ? qPoints : 0;
+      }
+      const isBlank = isMatching && matchingEval ? matchingEval.isBlank : !studentAns;
+      let status: 'correct' | 'wrong' | 'blank' = isBlank ? 'blank' : isCorrect ? 'correct' : 'wrong';
+      let points = qPoints;
+      if (detail && !(isSituation && ev)) {
+        status = detail.status;
+        earned = detail.earned;
+        points = detail.points || qPoints;
+      }
+      return { q, idx, studentAns, isSituation, isMatching, qPoints: points, earned, status };
+    });
+    // Variant hərfinin yanında mətnini də göstər
+    const optionLabel = (q: any, letter: string) => {
+      const opt = Array.isArray(q.options) ? q.options.find((o: any) => String(o.id).toUpperCase() === String(letter).toUpperCase()) : null;
+      const txt = opt?.text ? String(opt.text).replace(/^[A-E]\)\s*/i, '').trim() : '';
+      return txt ? `${letter}) ${txt}` : letter;
+    };
+    const visibleRows = reviewFilter === 'all' ? reviewRows : reviewRows.filter((r) => r.status === reviewFilter);
+    const gradeLabel = finalPercentage >= 80 ? 'Əla' : finalPercentage >= 60 ? 'Yaxşı' : finalPercentage >= 40 ? 'Kafi' : 'Zəif';
+    const gradeTone = finalPercentage >= 60 ? 'text-emerald-600 dark:text-emerald-400' : finalPercentage >= 40 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400';
+    const RING_R = 52;
+    const RING_C = 2 * Math.PI * RING_R;
+    const CARD = 'bg-white dark:bg-[#111B2E] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] rounded-[24px]';
+    const STATUS_DOT: Record<string, string> = {
+      correct: 'bg-emerald-500 text-white',
+      wrong: 'bg-rose-500 text-white',
+      blank: 'bg-[#F3F7FD] dark:bg-white/10 text-slate-500 dark:text-slate-300',
+    };
+    const STATUS_TEXT: Record<string, string> = { correct: 'Düzgün', wrong: 'Səhv', blank: 'Boş' };
+    const subjectMap = new Map<string, { subject: string; total: number; correct: number; incorrect: number; blank: number; score: number; percentage: number }>();
+    reviewRows.forEach((r) => {
+      const key = r.q.subject || test?.subject || 'Ümumi';
+      const row = subjectMap.get(key) || { subject: key, total: 0, correct: 0, incorrect: 0, blank: 0, score: 0, percentage: 0 };
+      row.total += 1;
+      if (r.status === 'correct') row.correct += 1; else if (r.status === 'wrong') row.incorrect += 1; else row.blank += 1;
+      row.score = Number((row.score + (r.earned || 0)).toFixed(2));
+      subjectMap.set(key, row);
+    });
+    const subjectRows = [...subjectMap.values()].map((r) => ({ ...r, percentage: Math.round((r.correct / Math.max(1, r.total)) * 100) }));
+    const barTone = (pct: number) => (pct >= 60 ? 'bg-emerald-500' : pct >= 40 ? 'bg-amber-400' : 'bg-rose-500');
+    const tabs: { id: 'overview' | 'ranking' | 'questions'; label: string }[] = [
+      { id: 'overview', label: 'İcmal' },
+      { id: 'questions', label: 'Cavabların yoxlanışı' },
+      { id: 'ranking', label: 'Reytinq' },
+    ];
+
     return (
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#eef6fc] dark:bg-[#090e17] flex flex-col items-center justify-start p-3 sm:p-4 py-5 sm:py-6">
-        {/* ==================================================================== */}
-        {/* 5. ÜST MENYU VƏ İKONLAR (Header Bar & Navigation Menu)               */}
-        {/* ==================================================================== */}
-        <header className="w-full max-w-4xl sticky top-0 z-30 flex flex-col sm:flex-row items-center justify-between gap-3 mb-4 no-print bg-white/85 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 px-4 shadow-sm">
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex items-center justify-center font-black text-sm shadow-md shadow-indigo-500/20 shrink-0">
-              <Award className="w-5 h-5 text-indigo-200" />
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#F3F7FD] dark:bg-[#0D1526]">
+        <header className="sticky top-0 z-30 no-print bg-white dark:bg-[#111B2E] border-b border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)]">
+          <div className="max-w-4xl mx-auto h-16 px-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Nəticə</p>
+              <h2 className="text-[15px] font-bold text-slate-900 dark:text-white truncate">{test?.title || 'İmtahan'}</h2>
             </div>
-            <div className="truncate">
-              <span className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider block">
-                İmtahan Yekunlaşdı
-              </span>
-              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight truncate">
-                {test?.title || 'İnteraktiv İmtahan'}
-              </h2>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button type="button" onClick={() => window.print()} title="Çap et" aria-label="Çap et"
+                className="w-9 h-9 rounded-full grid place-items-center text-slate-500 hover:text-slate-800 hover:bg-[#F3F7FD] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-[background-color,color] cursor-pointer">
+                <Printer className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={handleRetakeExam} title="Yenidən cəhd et" aria-label="Yenidən cəhd et"
+                className="w-9 h-9 rounded-full grid place-items-center text-slate-500 hover:text-slate-800 hover:bg-[#F3F7FD] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-[background-color,color] cursor-pointer">
+                <RotateCcw className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={handleExitToHome}
+                className="h-9 px-4 rounded-full bg-[#1677FF] hover:bg-[#0F66E6] text-white text-sm font-bold inline-flex items-center gap-1.5 active:scale-[.975] transition-[background-color,transform] cursor-pointer">
+                <Home className="w-4 h-4" />
+                Ana səhifə
+              </button>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-            {/* Çap Et */}
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Yalnız nəticə vərəqini çap et"
-            >
-              <Printer className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>Çap Et</span>
-            </button>
-
-            {/* Testə Qayıt / Yenidən Başla */}
-            <button
-              type="button"
-              onClick={handleRetakeExam}
-              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Testə qayıt və yenidən cəhd et"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Testə Qayıt</span>
-            </button>
-
-            {/* Ana Səhifə */}
-            <button
-              type="button"
-              onClick={handleExitToHome}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Ana səhifəyə qayıt"
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span>Ana Səhifəyə Qayıt</span>
-            </button>
           </div>
         </header>
 
-        {/* ==================================================================== */}
-        {/* NƏTİCƏ REJİM TABS (İcmal / Reytinq / Sualların Təhlili)              */}
-        {/* ==================================================================== */}
-        <nav aria-label="Nəticə menyusu" className="w-full max-w-4xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-1.5 shadow-xs mb-4 flex items-center gap-1.5 no-print">
-          <button
-            type="button"
-            onClick={() => setResultActiveTab('overview')}
-            className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${resultActiveTab === 'overview'
-              ? 'bg-indigo-600 text-white shadow-xs font-black'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-          >
-            <Award className="w-4 h-4" />
-            <span>1. Nəticə İcmalı</span>
-          </button>
+        <div className="max-w-4xl mx-auto px-4 py-6 flex flex-col gap-4">
+          <nav aria-label="Nəticə bölmələri" className="no-print inline-flex self-start p-1 rounded-full bg-white dark:bg-[#111B2E] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)]">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setResultActiveTab(t.id)}
+                aria-current={resultActiveTab === t.id ? 'page' : undefined}
+                className={`h-9 px-4 rounded-full text-[13px] font-semibold transition-[background-color,color] cursor-pointer ${resultActiveTab === t.id
+                  ? 'bg-[#1677FF] text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-[#F3F7FD] dark:hover:bg-white/10'
+                  }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
 
-          <button
-            type="button"
-            onClick={() => setResultActiveTab('ranking')}
-            className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${resultActiveTab === 'ranking'
-              ? 'bg-indigo-600 text-white shadow-xs font-black'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-          >
-            <Trophy className="w-4 h-4 text-amber-400" />
-            <span>2. Reytinq Cədvəli</span>
-          </button>
+          {resultActiveTab === 'overview' && (
+            <div id="printable-exam-report" className="print-clean-area flex flex-col gap-4">
+              {/* Əsas nəticə */}
+              <section className={`${CARD} p-6 sm:p-8`}>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-6">
+                  <div className="relative w-[132px] h-[132px] shrink-0 self-center sm:self-auto">
+                    <svg width="132" height="132" viewBox="0 0 132 132" className="-rotate-90" aria-hidden="true">
+                      <circle cx="66" cy="66" r={RING_R} fill="none" strokeWidth="12" className="stroke-[#EAF3FF] dark:stroke-white/10" />
+                      <circle cx="66" cy="66" r={RING_R} fill="none" strokeWidth="12" strokeLinecap="round"
+                        className="stroke-[#1677FF] dark:stroke-[#60A9FF]"
+                        strokeDasharray={RING_C} strokeDashoffset={RING_C - (RING_C * Math.min(100, finalPercentage)) / 100} />
+                    </svg>
+                    <div className="absolute inset-0 grid place-items-center text-center">
+                      <div>
+                        <p className="text-[26px] leading-none font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">{Math.round(finalPercentage)}%</p>
+                        <p className={`mt-1 text-xs font-bold ${gradeTone}`}>{gradeLabel}</p>
+                      </div>
+                    </div>
+                  </div>
 
-          <button
-            type="button"
-            onClick={() => setResultActiveTab('questions')}
-            className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${resultActiveTab === 'questions'
-              ? 'bg-indigo-600 text-white shadow-xs font-black'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-          >
-            <CheckSquare className="w-4 h-4" />
-            <span>3. Sualların Təhlili</span>
-          </button>
-        </nav>
-
-        {/* ==================================================================== */}
-        {/* TAB 1: 3. TESTİN YEKUN NƏTİCƏ EKRANI                                */}
-        {/* ==================================================================== */}
-        {resultActiveTab === 'overview' && (
-          <div
-            id="printable-exam-report"
-            className="print-clean-area bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl max-w-4xl w-full p-4 sm:p-6 text-center animate-in fade-in zoom-in-95 my-1"
-          >
-            {/* Header: İştirakçı Məlumatı */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4 gap-3 text-left">
-              <div className="flex items-center gap-3">
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${isPassing
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
-                  : 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300'
-                  } shadow-xs`}>
-                  <Award className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    Rəsmi İmtahan Nəticə Hesabatı
-                  </span>
-                  <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white leading-tight">
-                    {studentName} {studentSurname}
-                  </h2>
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex-wrap">
-                    {utisCode && <span>UTİS: <strong className="font-mono text-slate-700 dark:text-slate-200">{utisCode}</strong></span>}
-                    {selectedSchool && <span>• {selectedSchool}</span>}
-                    {selectedDistrict && <span>({selectedDistrict})</span>}
-                    {selectedGrade && <span>• {selectedGrade}</span>}
-                    {className && <span>[{className}]</span>}
+                  <div className="min-w-0 flex-1">
+                    <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{studentName} {studentSurname}</h1>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                      {[selectedSchool, selectedGrade, className, utisCode ? `UTİS ${utisCode}` : ''].filter(Boolean).join(' · ')}
+                    </p>
+                    <dl className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { k: 'Düzgün', v: correctCount, tone: 'text-emerald-600 dark:text-emerald-400' },
+                        { k: 'Səhv', v: incorrectCount, tone: 'text-rose-600 dark:text-rose-400' },
+                        { k: 'Boş', v: blankCount, tone: 'text-slate-700 dark:text-slate-200' },
+                        { k: 'Bal', v: `${totalEarnedScore} / ${maxScore}`, tone: 'text-[#1677FF] dark:text-[#60A9FF]' },
+                      ].map((m) => (
+                        <div key={m.k} className="rounded-2xl bg-[#F3F7FD] dark:bg-white/5 px-4 py-3">
+                          <dt className="text-xs text-slate-500 dark:text-slate-400">{m.k}</dt>
+                          <dd className={`text-xl font-bold tabular-nums ${m.tone}`}>{m.v}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
                 </div>
-              </div>
+                <p className="mt-5 text-xs text-slate-400">
+                  Faiz: {correctCount} düzgün / {totalQuestions} sual × 100. Nəticə yadda saxlanıldı.
+                </p>
+              </section>
 
-              <div className="flex items-center gap-2 self-end sm:self-center">
-                <span className={`px-3 py-1 rounded-full text-xs font-black tracking-wide ${finalPercentage >= 80
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-                  : finalPercentage >= 60
-                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-300 dark:border-blue-700'
-                    : finalPercentage >= 40
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
-                      : 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300 dark:border-rose-700'
-                  }`}>
-                  {finalPercentage >= 80 ? 'Əla Nəticə' : finalPercentage >= 60 ? 'Müvəffəq' : finalPercentage >= 40 ? 'Kafi' : 'Qeyri-Kafi'}
-                </span>
-              </div>
-            </div>
-
-            {/* 6 Core Metrics Grid (Tələb 3) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 mb-4">
-              {/* 1. Ümumi sual sayı */}
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col justify-between text-left">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Ümumi Sual</span>
-                  <FileQuestion className="w-4 h-4 text-slate-400" />
+              {/* Fənlər üzrə hesabat */}
+              <section className={`${CARD} p-6`}>
+                <div className="flex items-baseline justify-between gap-3 mb-4">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Fənlər üzrə hesabat</h3>
+                  <span className="text-xs text-slate-400">{subjectRows.length} fənn</span>
                 </div>
-                <div>
-                  <div className="text-2xl font-black text-slate-900 dark:text-white font-mono leading-none">
-                    {totalQuestions}
+                <ul className="flex flex-col gap-4">
+                  {subjectRows.map((sub) => (
+                    <li key={sub.subject}>
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">{sub.subject || 'Ümumi'}</span>
+                        <span className="font-bold text-slate-900 dark:text-white tabular-nums">{sub.percentage}%</span>
+                      </div>
+                      <div className="mt-2 h-2 rounded-full bg-[#EAF3FF] dark:bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={sub.percentage} aria-valuemin={0} aria-valuemax={100} aria-label={sub.subject}>
+                        <div className={`h-full rounded-full ${barTone(sub.percentage)}`} style={{ width: `${Math.min(100, Math.max(0, sub.percentage))}%` }} />
+                      </div>
+                      <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        {sub.total} sual · {sub.correct} düzgün · {sub.incorrect} səhv · {sub.blank} boş · {sub.score} bal
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {/* Cavab xəritəsi */}
+              <section className={`${CARD} p-6`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-3 mb-4">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Cavab xəritəsi</h3>
+                  <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />Düzgün</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" />Səhv</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#E6EFFA] dark:bg-white/20" />Boş</span>
                   </div>
-                  <span className="text-[10px] text-slate-400 mt-1 block">Cəmi test sualı</span>
                 </div>
-              </div>
-
-              {/* 2. Düzgün cavabların sayı */}
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800 flex flex-col justify-between text-left">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Düzgün Cavab</span>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <div className="grid grid-cols-8 sm:grid-cols-12 gap-1.5">
+                  {reviewRows.map((r) => (
+                    <button
+                      key={r.q.id || r.idx}
+                      type="button"
+                      onClick={() => { setReviewFilter('all'); setResultActiveTab('questions'); window.setTimeout(() => document.getElementById(`rv-${r.idx}`)?.scrollIntoView({ block: 'center' }), 50); }}
+                      title={`Sual ${r.idx + 1}: ${STATUS_TEXT[r.status]}`}
+                      className={`h-9 rounded-xl text-[13px] font-semibold tabular-nums cursor-pointer transition-[opacity] hover:opacity-80 ${STATUS_DOT[r.status]}`}
+                    >
+                      {r.idx + 1}
+                    </button>
+                  ))}
                 </div>
-                <div>
-                  <div className="text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono leading-none">
-                    {correctCount}
-                  </div>
-                  <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-1 block">Doğru tapılan</span>
-                </div>
-              </div>
-
-              {/* 3. Səhv cavabların sayı */}
-              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-200 dark:border-rose-800 flex flex-col justify-between text-left">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-400">Səhv Cavab</span>
-                  <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-rose-700 dark:text-rose-300 font-mono leading-none">
-                    {incorrectCount}
-                  </div>
-                  <span className="text-[10px] text-rose-600/80 dark:text-rose-400/80 mt-1 block">Yanlış cavablar</span>
-                </div>
-              </div>
-
-              {/* 4. Boş buraxılan sualların sayı */}
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-200 dark:border-amber-800 flex flex-col justify-between text-left">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-400">Boş Buraxılan</span>
-                  <MinusCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-amber-700 dark:text-amber-300 font-mono leading-none">
-                    {blankCount}
-                  </div>
-                  <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80 mt-1 block">Cavabsız qalan</span>
-                </div>
-              </div>
-
-              {/* 5. Toplanmış bal */}
-              <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-2xl border border-indigo-200 dark:border-indigo-800 flex flex-col justify-between text-left">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold uppercase text-indigo-700 dark:text-indigo-400">Toplanmış Bal</span>
-                  <Trophy className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-indigo-900 dark:text-indigo-200 font-mono leading-none">
-                    {totalEarnedScore}
-                  </div>
-                  <span className="text-[10px] text-indigo-600/80 dark:text-indigo-400/80 mt-1 block">/ {maxScore} bal maksimal</span>
-                </div>
-              </div>
-
-              {/* 6. Faiz göstəricisi */}
-              <div className="p-3 bg-gradient-to-br from-violet-50 to-indigo-50 dark:from-violet-950/40 dark:to-indigo-950/40 rounded-2xl border border-violet-200 dark:border-violet-800 flex flex-col justify-between text-left">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold uppercase text-violet-700 dark:text-violet-400">Nəticə Faizi</span>
-                  <Percent className="w-4 h-4 text-violet-600 dark:text-violet-400" />
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-violet-700 dark:text-violet-300 font-mono leading-none">
-                    {finalPercentage}%
-                  </div>
-                  <span className="text-[10px] text-violet-600/80 dark:text-violet-400/80 mt-1 block">Müvəffəqiyyət</span>
-                </div>
-              </div>
+              </section>
             </div>
+          )}
 
-            {/* Formula Banner (Tələb 3) */}
-            <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800 rounded-2xl mb-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-indigo-950 dark:text-indigo-200 font-bold">
-                <Percent className="w-4 h-4 text-indigo-600 shrink-0" />
-                <span>Rəsmi Faiz Hesablanması Formulu:</span>
-                <code className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 font-mono text-indigo-700 dark:text-indigo-300 font-bold">
-                  ({correctCount} düzgün / {totalQuestions} sual) × 100 = {finalPercentage}%
-                </code>
-              </div>
-              <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
-                Düzgün cavabların sayına əsasən dəqiq hesablanıb
-              </span>
-            </div>
-
-            {/* Çoxfənli və Fənlər Üzrə Rəsmi Nəticə Cədvəli */}
-            <div className="mb-4 text-left">
-              <MultiSubjectResultsTable
-                evaluation={multiSubStats}
-                studentName={`${studentName} ${studentSurname}`}
-                testTitle={test?.title}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================================== */}
-        {/* TAB 2: 4. REYTİNQ CƏDVƏLİ (Leaderboard & Ranking Table)             */}
-        {/* ==================================================================== */}
-        {resultActiveTab === 'ranking' && (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl max-w-4xl w-full p-4 sm:p-6 animate-in fade-in">
-            {/* Reytinq Header & User Highlight Card */}
-            <div className="p-4 bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white rounded-2xl mb-4 shadow-md flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-300/40 text-amber-300 flex items-center justify-center shrink-0">
-                  <Trophy className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-black uppercase text-amber-300 tracking-wider block">
-                    İştirakçı Reytinq Cədvəli
-                  </span>
-                  <h3 className="text-base sm:text-lg font-black text-white">
-                    Sizin Nəticəniz: <span className="text-amber-300 underline decoration-amber-400 underline-offset-4">#{currentUserRank}-ci Yer</span>
-                  </h3>
-                  <p className="text-xs text-indigo-200">
-                    Cəmi {leaderboard.length} iştirakçı arasında topladığınız bala və faizə görə sıralanmısınız
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 bg-white/10 p-2.5 px-3.5 rounded-xl border border-white/15">
-                <div className="text-right">
-                  <span className="text-[10px] text-indigo-200 block">Sizin Bal:</span>
-                  <strong className="text-base font-black text-white font-mono">{totalEarnedScore} b</strong>
-                </div>
-                <div className="h-6 w-px bg-white/20 mx-1" />
-                <div className="text-right">
-                  <span className="text-[10px] text-indigo-200 block">Müvəffəqiyyət:</span>
-                  <strong className="text-base font-black text-amber-300 font-mono">{finalPercentage}%</strong>
-                </div>
-              </div>
-            </div>
-
-            {/* Reytinq Cədvəli */}
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-[10px] uppercase font-black tracking-wider">
-                    <th className="py-3 px-3 text-center w-14">Sıra</th>
-                    <th className="py-3 px-3">İştirakçı (Şagird)</th>
-                    <th className="py-3 px-3 hidden sm:table-cell">Məktəb / Rayon</th>
-                    <th className="py-3 px-3 text-center">D / S / B</th>
-                    <th className="py-3 px-3 text-right">Topladığı Bal</th>
-                    <th className="py-3 px-3 text-right">Müvəffəqiyyət</th>
-                    <th className="py-3 px-3 text-right hidden md:table-cell">Vaxt</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {leaderboard.map((entry) => {
-                    const isUser = entry.isCurrentUser;
-                    return (
-                      <tr
-                        key={entry.id || entry.rank}
-                        className={`transition-colors ${isUser
-                          ? 'bg-indigo-50/90 dark:bg-indigo-950/80 font-bold border-l-4 border-l-indigo-600'
-                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/50'
-                          }`}
-                      >
-                        {/* Sıra / Medal */}
-                        <td className="py-3 px-3 text-center">
-                          {entry.rank === 1 ? (
-                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400/20 text-amber-500 dark:text-amber-400 font-black text-xs shadow-xs" title="1-ci Yer (Qızıl)">
-                              <Medal className="w-4 h-4" />
-                            </span>
-                          ) : entry.rank === 2 ? (
-                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-300/40 text-slate-600 dark:text-slate-300 font-black text-xs shadow-xs" title="2-ci Yer (Gümüş)">
-                              <Medal className="w-4 h-4" />
-                            </span>
-                          ) : entry.rank === 3 ? (
-                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-orange-500/20 text-orange-600 dark:text-orange-400 font-black text-xs shadow-xs" title="3-cü Yer (Bürünc)">
-                              <Medal className="w-4 h-4" />
-                            </span>
-                          ) : (
-                            <span className="font-mono font-bold text-slate-500 dark:text-slate-400">
-                              #{entry.rank}
-                            </span>
-                          )}
-                        </td>
-
-                        {/* İştirakçı */}
-                        <td className="py-3 px-3">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className={`font-black text-slate-900 dark:text-white ${isUser ? 'text-indigo-700 dark:text-indigo-300' : ''}`}>
-                              {entry.student_name} {entry.student_surname}
-                            </span>
-                            {isUser && (
-                              <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-indigo-600 text-white shadow-2xs">
-                                SİZ
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-slate-400 sm:hidden block truncate">
-                            {entry.school_name}
-                          </span>
-                        </td>
-
-                        {/* Məktəb */}
-                        <td className="py-3 px-3 hidden sm:table-cell text-slate-600 dark:text-slate-300">
-                          <span className="block truncate max-w-[200px]" title={entry.school_name}>
-                            {entry.school_name || 'Tam orta məktəb'}
-                          </span>
-                          <span className="text-[10px] text-slate-400 block">
-                            {entry.district || 'Naxçıvan'} {entry.grade ? `• ${entry.grade}` : ''}
-                          </span>
-                        </td>
-
-                        {/* Düzgün / Səhv / Boş */}
-                        <td className="py-3 px-3 text-center font-mono">
-                          <span className="text-emerald-600 dark:text-emerald-400 font-bold">{entry.correct_count}D</span>
-                          <span className="text-slate-300 dark:text-slate-600 mx-1">/</span>
-                          <span className="text-rose-500 font-bold">{entry.incorrect_count}S</span>
-                          <span className="text-slate-300 dark:text-slate-600 mx-1">/</span>
-                          <span className="text-amber-500 font-bold">{entry.blank_count}B</span>
-                        </td>
-
-                        {/* Topladığı Bal */}
-                        <td className="py-3 px-3 text-right">
-                          <span className={`font-mono font-black text-sm ${isUser ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-900 dark:text-white'}`}>
-                            {entry.score} b
-                          </span>
-                        </td>
-
-                        {/* Müvəffəqiyyət Faizi */}
-                        <td className="py-3 px-3 text-right">
-                          <span className={`inline-block px-2 py-0.5 rounded-lg text-xs font-black font-mono ${entry.percentage >= 80
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-                            : entry.percentage >= 60
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300'
-                              : entry.percentage >= 40
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
-                            }`}>
-                            {entry.percentage}%
-                          </span>
-                        </td>
-
-                        {/* Vaxt */}
-                        <td className="py-3 px-3 text-right hidden md:table-cell text-slate-400 font-mono text-[11px]">
-                          {Math.floor((entry.duration_seconds || 0) / 60)} dəq
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================================== */}
-        {/* TAB 3: SUALLARIN ƏTRAFLI TƏHLİLİ (Detailed Question Breakdown)        */}
-        {/* ==================================================================== */}
-        {resultActiveTab === 'questions' && (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl max-w-4xl w-full p-4 sm:p-6 text-left animate-in fade-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
-              <div className="flex items-center gap-2">
-                <CheckSquare className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="font-black text-slate-900 dark:text-white text-base">
-                  Sualların Həll Təhlili və Cavablar ({questions.length} Sual)
-                </h3>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="flex items-center gap-1 text-emerald-600 font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> {correctCount} Düzgün
-                </span>
-                <span className="flex items-center gap-1 text-rose-500 font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> {incorrectCount} Səhv
-                </span>
-                <span className="flex items-center gap-1 text-amber-500 font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> {blankCount} Boş
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              {questions.map((q, idx) => {
-                const studentAns = (answers[q.id] || '').trim();
-                const isSituation = q.question_type === 'situation';
-                const isMatching = q.question_type === 'matching';
-                const isOpen = isOpenQuestion(q);
-                const ev = situationEvaluations[q.id];
-                const qPoints = q.points || (isSituation ? 6 : 4);
-
-                const isAnswerCorrect = (s: string, c: string) => {
-                  return compareMathAnswers(s, c);
-                };
-
-                let isCorrect = false;
-                let earned = 0;
-                let matchingEval = isMatching ? evaluateMatchingQuestion(q, studentAns) : null;
-
-                if (isMatching && matchingEval) {
-                  earned = matchingEval.earnedPoints;
-                  isCorrect = matchingEval.isFullyCorrect || matchingEval.isPartiallyCorrect;
-                } else if (isSituation && ev) {
-                  earned = typeof ev.teacher_override_score === 'number' ? ev.teacher_override_score : ev.score;
-                  isCorrect = earned > 0;
-                } else if (isOpen) {
-                  isCorrect = isAnswerCorrect(studentAns, q.correct_answer || '');
-                  earned = isCorrect ? qPoints : 0;
-                } else {
-                  isCorrect = !!studentAns && studentAns.toUpperCase() === (q.correct_answer || '').trim().toUpperCase();
-                  earned = isCorrect ? qPoints : 0;
-                }
-
-                const isBlank = isMatching && matchingEval ? matchingEval.isBlank : !studentAns;
-
-                return (
-                  <div
-                    key={q.id || idx}
-                    className={`p-4 rounded-2xl border transition-all ${isCorrect
-                      ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800'
-                      : isBlank
-                        ? 'bg-amber-50/30 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800'
-                        : 'bg-rose-50/40 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800'
+          {resultActiveTab === 'questions' && (
+            <section className="flex flex-col gap-3">
+              <div className="no-print flex flex-wrap gap-1.5">
+                {([
+                  ['all', `Hamısı ${reviewRows.length}`],
+                  ['correct', `Düzgün ${reviewRows.filter((r) => r.status === 'correct').length}`],
+                  ['wrong', `Səhv ${reviewRows.filter((r) => r.status === 'wrong').length}`],
+                  ['blank', `Boş ${reviewRows.filter((r) => r.status === 'blank').length}`],
+                ] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setReviewFilter(id)}
+                    aria-pressed={reviewFilter === id}
+                    className={`h-9 px-4 rounded-full text-[13px] font-semibold border transition-[background-color,color,border-color] cursor-pointer ${reviewFilter === id
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent'
+                      : 'bg-white dark:bg-[#111B2E] text-slate-600 dark:text-slate-300 border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] hover:border-[#1677FF]/50'
                       }`}
                   >
-                    {/* Sual Başlığı */}
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800/80">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-6 h-6 rounded-lg font-black text-xs flex items-center justify-center ${isCorrect
-                          ? 'bg-emerald-600 text-white'
-                          : isBlank
-                            ? 'bg-amber-400 text-slate-950'
-                            : 'bg-rose-600 text-white'
-                          }`}>
-                          {idx + 1}
-                        </span>
-                        <span className="font-bold text-xs text-slate-800 dark:text-slate-100">
-                          Sual №{idx + 1} {q.subject ? `• ${q.subject}` : ''}
-                        </span>
-                      </div>
-                      <span className={`px-2 py-0.5 rounded-lg text-xs font-black font-mono ${isCorrect
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                        : isBlank
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                          : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                        }`}>
-                        {earned} / {qPoints} bal
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {visibleRows.length === 0 && (
+                <p className={`${CARD} p-6 text-sm text-slate-500 dark:text-slate-400`}>Bu bölmədə sual yoxdur.</p>
+              )}
+
+              {visibleRows.map(({ q, idx, studentAns, isSituation, isMatching, qPoints, earned, status }) => (
+                <article id={`rv-${idx}`} key={q.id || idx} className={`${CARD} p-5 sm:p-6`}>
+                  <div className="flex items-center justify-between gap-3 text-[13px]">
+                    <span className="inline-flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
+                      <span className={`w-7 h-7 rounded-full grid place-items-center text-xs font-bold ${STATUS_DOT[status]}`}>{idx + 1}</span>
+                      <span className={status === 'correct' ? 'text-emerald-600 dark:text-emerald-400' : status === 'wrong' ? 'text-rose-600 dark:text-rose-400' : ''}>{STATUS_TEXT[status]}</span>
+                      {q.subject && <span>· {q.subject}</span>}
+                    </span>
+                    <span className="font-semibold text-slate-500 dark:text-slate-400 tabular-nums">{earned} / {qPoints} bal</span>
+                  </div>
+
+                  <div className="mt-3 text-[15px] font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                    <MathRenderer content={cleanQuestionTextForDisplay(q.question_text || `Sual ${idx + 1}`)} />
+                  </div>
+
+                  <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                    <div className={`rounded-2xl px-4 py-3 ${status === 'correct' ? 'bg-emerald-50 dark:bg-emerald-500/10' : status === 'wrong' ? 'bg-rose-50 dark:bg-rose-500/10' : 'bg-[#F3F7FD] dark:bg-white/5'}`}>
+                      <dt className="text-xs text-slate-500 dark:text-slate-400">Sənin cavabın</dt>
+                      <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white overflow-x-auto">
+                        {status === 'blank'
+                          ? <span className="text-slate-400 font-normal">Cavab verilməyib</span>
+                          : isMatching ? formatMatchingSummary(q, studentAns, false) : <MathRenderer content={optionLabel(q, studentAns)} />}
+                      </dd>
+                    </div>
+                    <div className="rounded-2xl px-4 py-3 bg-[#F3F7FD] dark:bg-white/5">
+                      <dt className="text-xs text-slate-500 dark:text-slate-400">Düzgün cavab</dt>
+                      <dd className="mt-0.5 font-semibold text-slate-900 dark:text-white overflow-x-auto">
+                        {isMatching
+                          ? formatMatchingSummary(q, '', true)
+                          : isSituation
+                            ? (q.situation_model_answer || 'Meyar üzrə qiymətləndirilir')
+                            : (q.correct_answer ? <MathRenderer content={optionLabel(q, q.correct_answer)} /> : '—')}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {(q.explanation || q.video_url) && (
+                    <div className="mt-3 pt-3 border-t border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] text-sm text-slate-600 dark:text-slate-300 space-y-2">
+                      {q.explanation && (
+                        <div>
+                          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">İzah</p>
+                          <MathRenderer content={q.explanation} />
+                        </div>
+                      )}
+                      {q.video_url && (
+                        q.video_url.startsWith('data:video') || /\.(mp4|webm|mov)(\?|$)/i.test(q.video_url) || q.video_url.startsWith('/uploads/') ? (
+                          <video src={q.video_url} controls className="w-full max-h-56 rounded-2xl bg-black" />
+                        ) : q.video_url.startsWith('http') ? (
+                          <a href={q.video_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center h-9 px-4 rounded-full bg-[#EAF3FF] dark:bg-white/10 text-[#1677FF] dark:text-[#60A9FF] text-[13px] font-semibold">
+                            Video izaha bax
+                          </a>
+                        ) : null
+                      )}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </section>
+          )}
+
+          {resultActiveTab === 'ranking' && (() => {
+            const total = leaderboard.length;
+            const me = leaderboard.find((e) => e.isCurrentUser);
+            const beat = me && total > 1 ? Math.round(((total - me.rank) / (total - 1)) * 100) : null;
+            const AVATAR_TONES = [
+              'bg-[#EAF3FF] text-[#1677FF] dark:bg-[#1677FF]/20 dark:text-[#60A9FF]',
+              'bg-[#F2EEFF] text-[#7C5CFC] dark:bg-violet-500/20 dark:text-violet-300',
+              'bg-[#E8F8EE] text-[#16A34A] dark:bg-emerald-500/20 dark:text-emerald-300',
+              'bg-[#FFF4E5] text-[#D97706] dark:bg-amber-500/20 dark:text-amber-300',
+              'bg-[#FFEDEE] text-[#E5484D] dark:bg-rose-500/20 dark:text-rose-300',
+            ];
+            const toneOf = (k: string) => {
+              let h = 0;
+              for (const ch of k || '-') h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+              return AVATAR_TONES[h % AVATAR_TONES.length];
+            };
+            const initialsOf = (e: any) => `${(e.student_name || '?')[0] || ''}${(e.student_surname || '')[0] || ''}`.toUpperCase();
+            const PODIUM = [
+              { pos: 1, step: 'h-20', num: 'text-3xl', ring: 'ring-[#CBD5E1]', avatar: 'w-14 h-14 text-base',
+                bg: 'bg-gradient-to-b from-[#E2E8F0] to-[#F1F5F9] dark:from-white/15 dark:to-white/5', numTone: 'text-slate-500 dark:text-slate-300', label: '2-ci yer' },
+              { pos: 0, step: 'h-28', num: 'text-4xl', ring: 'ring-[#FBBF24]', avatar: 'w-[72px] h-[72px] text-lg',
+                bg: 'bg-gradient-to-b from-[#FFE7A3] to-[#FFF7DF] dark:from-amber-400/30 dark:to-amber-400/5', numTone: 'text-amber-600 dark:text-amber-300', label: '1-ci yer' },
+              { pos: 2, step: 'h-14', num: 'text-2xl', ring: 'ring-[#FDBA74]', avatar: 'w-14 h-14 text-base',
+                bg: 'bg-gradient-to-b from-[#FFD9BC] to-[#FFF2E8] dark:from-orange-400/25 dark:to-orange-400/5', numTone: 'text-orange-600 dark:text-orange-300', label: '3-cü yer' },
+            ];
+            return (
+              <section className={`${CARD} overflow-hidden`}>
+                {/* Başlıq */}
+                <div className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="w-10 h-10 rounded-2xl bg-[#FFF4E5] text-[#D97706] dark:bg-amber-500/15 dark:text-amber-300 grid place-items-center">
+                      <Trophy className="w-5 h-5" />
+                    </span>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight">Reytinq</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"><Users className="w-3.5 h-3.5" />{total} iştirakçı</p>
+                    </div>
+                  </div>
+                  {me && (
+                    <div className="flex items-center gap-3 h-12 pl-4 pr-2 rounded-full bg-[#EAF3FF] dark:bg-[#1677FF]/15">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        {beat ? <>İştirakçıların <b className="text-slate-900 dark:text-white tabular-nums">{beat}%</b>-ni qabaqladın</> : 'Sənin yerin'}
+                      </span>
+                      <span className="h-9 min-w-9 px-3 rounded-full bg-[#1677FF] dark:bg-[#60A9FF] text-white dark:text-[#0D1526] text-sm font-extrabold tabular-nums grid place-items-center">
+                        #{me.rank}
                       </span>
                     </div>
+                  )}
+                </div>
 
-                    {/* Sual Mətni */}
-                    <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 mb-3 leading-relaxed">
-                      <MathRenderer content={cleanQuestionTextForDisplay(q.question_text || `Sual №${idx + 1}`)} />
+                {leaderboardLoading ? (
+                  <p className="px-6 pb-6 text-sm text-slate-400">Yüklənir…</p>
+                ) : total === 0 ? (
+                  <p className="px-6 pb-6 text-sm text-slate-400">Hələ başqa iştirakçı yoxdur.</p>
+                ) : (
+                  <>
+                    {/* Podium */}
+                    <div className="px-4 sm:px-10 pt-2 grid grid-cols-3 gap-2 sm:gap-4 items-end">
+                      {PODIUM.map((m) => {
+                        const e = leaderboard[m.pos];
+                        if (!e) return <div key={m.pos} />;
+                        return (
+                          <div key={e.id || m.pos} className="flex flex-col items-center text-center min-w-0">
+                            <div className="relative">
+                              {m.pos === 0 && (
+                                <Crown className="absolute -top-6 left-1/2 -translate-x-1/2 w-6 h-6 text-amber-400 fill-amber-300" aria-hidden />
+                              )}
+                              <div className={`${m.avatar} rounded-full ring-4 ${m.ring} ring-offset-2 ring-offset-white dark:ring-offset-[#111B2E] grid place-items-center font-extrabold ${toneOf(e.student_name + e.student_surname)}`}>
+                                {initialsOf(e)}
+                              </div>
+                              {e.isCurrentUser && (
+                                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 h-5 px-2 rounded-full bg-[#1677FF] text-white text-[10px] font-bold grid place-items-center">sən</span>
+                              )}
+                            </div>
+                            <p className="mt-3 w-full text-[13px] sm:text-sm font-bold text-slate-900 dark:text-white truncate" title={`${e.student_name} ${e.student_surname}`}>
+                              {e.student_name} {e.student_surname}
+                            </p>
+                            <p className="w-full text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block" title={e.school_name}>{e.school_name || '—'}</p>
+                            <span className="mt-2 h-7 px-3 rounded-full bg-white dark:bg-white/10 border border-[#E6EFFA] dark:border-white/10 text-sm font-extrabold tabular-nums text-slate-900 dark:text-white inline-flex items-center">
+                              {e.percentage}%
+                            </span>
+                            <div className={`mt-3 w-full ${m.step} rounded-t-2xl ${m.bg} flex flex-col items-center justify-start pt-2`} aria-label={m.label}>
+                              <span className={`${m.num} font-black leading-none ${m.numTone}`}>{m.pos + 1}</span>
+                              <span className="mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">{e.score} bal</span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
 
-                    {/* Cavablar Müqayisəsi */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-slate-400 uppercase font-bold font-sans">Sizin Cavabınız:</span>
-                        <span className={`px-2 py-0.5 rounded font-black text-xs sm:text-sm ${isCorrect
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          : isBlank
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                            : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                          }`}>
-                          {isMatching
-                            ? (isBlank ? '(Cavablandırılmayıb - Boş)' : formatMatchingSummary(q, studentAns, false))
-                            : (studentAns ? <MathRenderer content={studentAns} /> : '(Cavablandırılmayıb - Boş)')}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-slate-400 uppercase font-bold font-sans">Düzgün Cavab:</span>
-                        <span className="px-2 py-0.5 rounded font-black text-xs sm:text-sm bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                          {isMatching
-                            ? formatMatchingSummary(q, '', true)
-                            : isSituation
-                              ? (q.situation_model_answer || 'Meyar üzrə')
-                              : (q.correct_answer ? <MathRenderer content={q.correct_answer} /> : '—')}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* İzah əgər varsa */}
-                    {q.explanation && (
-                      <div className="mt-2.5 p-2.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-750 text-[11px] text-slate-600 dark:text-slate-300">
-                        <strong className="text-indigo-600 dark:text-indigo-400 block mb-0.5">Həll İzahı:</strong>
-                        <MathRenderer content={q.explanation} />
-                      </div>
+                    {/* Qalan iştirakçılar */}
+                    {total > 3 && (
+                      <ol className="border-t border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] p-2 sm:p-3 space-y-1">
+                        {leaderboard.slice(3).map((entry) => (
+                          <li
+                            key={entry.id || entry.rank}
+                            className={`flex items-center gap-3 px-3 py-2.5 rounded-2xl ${entry.isCurrentUser ? 'bg-[#EAF3FF] dark:bg-[#1677FF]/10 ring-1 ring-[#1677FF]/30' : 'hover:bg-[#F3F7FD] dark:hover:bg-white/5'} transition-[background-color]`}
+                          >
+                            <span className="w-7 h-7 rounded-full bg-[#F3F7FD] dark:bg-white/5 text-xs font-bold tabular-nums text-slate-500 dark:text-slate-400 grid place-items-center shrink-0">{entry.rank}</span>
+                            <span className={`w-9 h-9 rounded-full grid place-items-center text-xs font-extrabold shrink-0 ${toneOf(entry.student_name + entry.student_surname)}`}>{initialsOf(entry)}</span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                {entry.student_name} {entry.student_surname}
+                                {entry.isCurrentUser && <span className="ml-2 text-xs font-bold text-[#1677FF] dark:text-[#60A9FF]">sən</span>}
+                              </p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{entry.school_name || '—'}</p>
+                            </div>
+                            <div className="hidden sm:flex flex-col items-end gap-1 w-32 shrink-0">
+                              <div className="w-full h-1.5 rounded-full bg-[#E6EFFA] dark:bg-white/10 overflow-hidden">
+                                <div className="h-full rounded-full bg-[#1677FF] dark:bg-[#60A9FF]" style={{ width: `${Math.min(100, Math.max(0, entry.percentage))}%` }} />
+                              </div>
+                              <span className="text-[11px] tabular-nums text-slate-400" title="Düzgün / Səhv / Boş">
+                                {entry.correct_count} D · {entry.incorrect_count} S · {entry.blank_count} B
+                              </span>
+                            </div>
+                            <div className="w-16 text-right shrink-0">
+                              <p className="text-sm font-bold tabular-nums text-slate-900 dark:text-white">{entry.percentage}%</p>
+                              <p className="text-[11px] tabular-nums text-slate-400">{entry.score} bal</p>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
                     )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Alt Yekun Hərəkət Paneli (Hər zaman görünən Ana Səhifəyə Qayıt düyməsi) */}
-        <div className="w-full max-w-4xl mt-5 mb-4 p-4 rounded-2xl bg-white/80 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
-          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-            İmtahan nəticəniz yadda saxlanıldı.
-          </span>
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={handleRetakeExam}
-              className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Testə Qayıt</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleExitToHome}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs shadow-md transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <Home className="w-4 h-4" />
-              <span>Ana Səhifəyə Qayıt</span>
-            </button>
-          </div>
+                  </>
+                )}
+              </section>
+            );
+          })()}
         </div>
       </div>
     );
@@ -1715,49 +1494,35 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
   const answeredCount = Object.keys(answers).filter(k => answers[k] && answers[k].trim() !== '').length;
 
   return (
-    <div className="fixed inset-0 h-screen w-screen max-h-screen max-w-screen overflow-hidden bg-[#D8DEE9] dark:bg-[#090e17] flex flex-col select-none z-50">
+    <div className="fixed inset-0 h-screen w-screen max-h-screen max-w-screen overflow-hidden bg-[#F3F7FD] dark:bg-[#0D1526] flex flex-col select-none z-50">
+      {/* Bilgin kamera nəzarəti: yalnız imtahan gedərkən */}
+      {isExamStarted && !examResult && <ExamProctor />}
       {/* Top Header Bar */}
-      <header className="h-14 sm:h-16 shrink-0 bg-white/90 dark:bg-slate-900 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30 px-3 sm:px-6 flex items-center justify-between shadow-2xs">
-        <div className="flex items-center gap-2 sm:gap-3 truncate">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#007AFF] to-indigo-600 text-white flex items-center justify-center font-black text-xs tracking-tight shrink-0 shadow-sm" title="ATROQ Education">
-            ATQ
-          </div>
-          <div className="truncate">
-            <div className="flex items-center gap-1.5">
-              <h2 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
-                {test?.title || 'Sınaq İmtahanı'}
-              </h2>
-              <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${isOmrMode ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'
-                }`}>
-                {isOmrMode ? 'OMR' : 'İnteraktiv'}
-              </span>
-            </div>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">
-              Şagird: <strong>{studentName} {studentSurname}</strong> ({className || 'Standart'})
-            </span>
-          </div>
-        </div>
-
-        {/* Right side: Countdown Timer & Network Status */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl font-mono text-xs font-black border transition-colors ${timeLeftSeconds < 300
-            ? 'bg-rose-50 border-rose-300 text-rose-700 animate-pulse'
-            : 'bg-indigo-50 border-indigo-200 text-indigo-900'
-            }`}>
-            <Clock className="w-3.5 h-3.5" />
-            <span>{formatTime(timeLeftSeconds)}</span>
-          </div>
-
-          <div className="hidden sm:flex items-center gap-1 text-[10px] text-slate-400">
-            {isOnline ? (
-              <span className="flex items-center gap-1 text-emerald-600 font-semibold">
-                <Wifi className="w-3 h-3" /> Sinxron
-              </span>
-            ) : (
-              <span className="flex items-center gap-1 text-amber-600 font-semibold" title="Cavablar yerli saxlanılır">
+      <header className="h-16 shrink-0 bg-white dark:bg-[#111B2E] border-b border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] z-30 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-bold text-[15px] text-slate-900 dark:text-white truncate">
+            {test?.title || 'Sınaq imtahanı'}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            {studentName} {studentSurname}{className ? ` · ${className}` : ''}
+            {!isOnline && (
+              <span className="ml-2 inline-flex items-center gap-1 text-amber-600 font-semibold" title="Cavablar cihazda saxlanılır">
                 <WifiOff className="w-3 h-3" /> Oflayn
               </span>
             )}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className={`h-9 px-3.5 rounded-full inline-flex items-center gap-1.5 font-mono text-sm font-bold tabular-nums ${timeLeftSeconds < 300
+              ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300'
+              : 'bg-[#F3F7FD] text-slate-700 dark:bg-white/5 dark:text-slate-200'
+              }`}
+            aria-label="Qalan vaxt"
+          >
+            <Clock className="w-4 h-4" />
+            {formatTime(timeLeftSeconds)}
           </div>
 
           <button
@@ -1771,19 +1536,18 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
                 window.location.href = window.location.origin + window.location.pathname;
               }
             }}
-            className="px-2.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-            title="Geri dön / Ana səhifəyə qayıt"
+            className="w-9 h-9 rounded-full grid place-items-center text-slate-500 hover:text-slate-800 hover:bg-[#F3F7FD] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-[background-color,color] cursor-pointer"
+            title="Ana səhifə"
+            aria-label="Ana səhifə"
           >
-            <Home className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Ana Səhifə</span>
+            <Home className="w-4 h-4" />
           </button>
 
           <button
             onClick={() => setShowConfirmSubmit(true)}
-            className="px-3 sm:px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+            className="h-9 px-4 rounded-full bg-[#1677FF] hover:bg-[#0F66E6] text-white text-sm font-bold inline-flex items-center gap-1.5 active:scale-[.975] transition-[background-color,transform] cursor-pointer"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span>Testi Bitir</span>
+            Bitir
           </button>
         </div>
       </header>
@@ -2193,7 +1957,7 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
         /* ==================================================================== */
         /* INTERACTIVE TEST MODE: 1. SOL ƏSAS SUAL SAHƏSİ + SAĞ 6-SÜTUNLU PANEL */
         /* ==================================================================== */
-        <main className="flex-1 min-h-0 w-full overflow-hidden flex flex-col lg:flex-row bg-[#D8DEE9] dark:bg-[#090e17]">
+        <main className="flex-1 min-h-0 w-full overflow-hidden flex flex-col lg:flex-row bg-[#F3F7FD] dark:bg-[#0D1526]">
           {/* ================================================================= */}
           {/* 1. SOL / MƏRKƏZ: ƏSAS SUAL SAHƏSİ                                 */}
           {/* ================================================================= */}
@@ -2201,78 +1965,63 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
             <div className="max-w-4xl w-full mx-auto p-3 sm:p-6 lg:p-7 flex flex-col gap-4 sm:gap-5 flex-1">
               {/* Question Card */}
               {questions.length === 0 ? (
-                <div className="bg-[#F4F6FA] dark:bg-slate-900 border border-white/80 dark:border-slate-800 rounded-3xl p-8 text-center text-slate-600 dark:text-slate-400 shadow-sm">
+                <div className="bg-white dark:bg-[#111B2E] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] rounded-[24px] p-8 text-center text-slate-500 dark:text-slate-400">
                   Bu testdə suallar hazırlanır.
                 </div>
               ) : questions[currentIndex] ? (
                 (() => {
                   const currentQ = questions[currentIndex];
                   return (
-                    <div className="bg-[#F4F6FA] dark:bg-slate-900 border border-white/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-sm flex flex-col gap-4 text-slate-900 dark:text-white">
+                    <div className="bg-white dark:bg-[#111B2E] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] rounded-[24px] p-5 sm:p-8 flex flex-col gap-5 text-slate-900 dark:text-white">
                       {/* Question Header & Points */}
-                      <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-slate-800">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-black shadow-2xs">
-                            Sual №{currentIndex + 1}
-                          </span>
-                          {currentQ.subject && (
-                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white dark:bg-indigo-950/70 border border-slate-200/80 dark:border-indigo-800 text-slate-700 dark:text-indigo-300">
-                              {currentQ.subject}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 px-2.5 py-0.5 rounded-full">
-                          {currentQ.points} bal
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="font-semibold text-slate-500 dark:text-slate-400">
+                          <span className="text-[#1677FF] dark:text-[#60A9FF] font-bold">Sual {currentIndex + 1}</span>
+                          <span className="text-slate-400"> / {questions.length}</span>
+                          {currentQ.subject && <span> · {currentQ.subject}</span>}
                         </span>
+                        <span className="font-semibold text-slate-500 dark:text-slate-400">{currentQ.points} bal</span>
                       </div>
 
                       {/* Situation Text / Scenario Passage if present */}
                       {currentQ.situation_text && (
-                        <div className="p-4 bg-white dark:bg-indigo-950/40 border border-slate-200/80 dark:border-indigo-800/80 rounded-2xl">
-                          <div className="flex items-center gap-2 mb-2 text-indigo-700 dark:text-indigo-300 font-bold text-xs uppercase tracking-wider">
-                            <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                            <span>Situasiya Mətni</span>
-                          </div>
-                          <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                        <div className="px-5 py-4 bg-[#F3F7FD] dark:bg-white/5 rounded-2xl">
+                          <p className="mb-1.5 text-[13px] font-semibold text-slate-500 dark:text-slate-400">Situasiya</p>
+                          <div className="text-[15px] text-slate-800 dark:text-slate-200 leading-relaxed">
                             <MathRenderer content={currentQ.situation_text} />
                           </div>
                         </div>
                       )}
 
                       {/* Vertically compact, horizontally wide question text */}
-                      <div className="p-4 rounded-2xl bg-white dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 text-[13.5px] font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                      <div className="text-[17px] font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
                         <MathRenderer content={cleanQuestionTextForDisplay(currentQ.question_text || `Sual №${currentIndex + 1}`)} />
                       </div>
 
                       {/* Attached Image if present - 1 kliklə böyütmə və 1 kliklə əvvəlki ölçüyə qaytarma */}
                       {currentQ.image_url && (
-                        <div className="my-3 flex flex-col items-start w-full">
+                        <div className="flex flex-col items-start w-full">
                           <div
                             onClick={() => setIsInlineImageZoomed(prev => !prev)}
-                            className={`group flex flex-col items-start p-2.5 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 transition-all shadow-xs max-w-full ${isInlineImageZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
+                            className={`relative group max-w-full rounded-2xl border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] bg-white dark:bg-white/5 p-2 ${isInlineImageZoomed ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
                             title={isInlineImageZoomed ? 'Əvvəlki ölçüyə qaytarmaq üçün klikləyin' : 'Şəkli 2-3 dəfə böyütmək üçün klikləyin'}
                           >
                             <img
                               src={currentQ.image_url}
                               alt="Sual Şəkli"
-                              className={`${isInlineImageZoomed ? 'max-h-[380px] max-w-xl w-auto' : 'max-h-48 max-w-md w-auto'} rounded-lg object-contain transition-all duration-200`}
+                              className={`${isInlineImageZoomed ? 'max-h-[420px] max-w-2xl' : 'max-h-64 max-w-md'} w-auto rounded-xl object-contain`}
                             />
-                            <div className="mt-1.5 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-semibold inline-flex items-center gap-1">
-                              {isInlineImageZoomed ? <ZoomOut className="w-3.5 h-3.5 text-indigo-600 dark:text-amber-400" /> : <ZoomIn className="w-3.5 h-3.5 text-indigo-600 dark:text-amber-400" />}
-                              <span>{isInlineImageZoomed ? 'Əvvəlki ölçüyə qaytar' : 'Böyütmək üçün klikləyin'}</span>
-                            </div>
+                            <span className="absolute bottom-3.5 right-3.5 w-8 h-8 rounded-full grid place-items-center bg-white/90 dark:bg-[#111B2E]/90 text-slate-600 dark:text-slate-200 shadow-sm opacity-80 group-hover:opacity-100 transition-opacity" aria-hidden="true">
+                              {isInlineImageZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
+                            </span>
                           </div>
                         </div>
                       )}
 
                       {/* Attached MP4 Video for Interactive Test if present */}
                       {currentQ.video_url && (
-                        <div className="my-3 p-3.5 bg-slate-900 rounded-2xl border border-slate-700/80 shadow-lg">
-                          <div className="flex items-center gap-2 mb-2.5 text-xs font-bold text-slate-200">
-                            <Video className="w-4 h-4 text-rose-400" />
-                            <span>İnteraktiv sual video materialı (MP4):</span>
-                          </div>
-                          <div className="rounded-xl overflow-hidden bg-black border border-slate-800 flex justify-center">
+                        <div>
+                          <div className="rounded-2xl overflow-hidden bg-black flex justify-center">
                             <video
                               src={currentQ.video_url}
                               controls
@@ -2286,21 +2035,20 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
 
                       {/* Embedded Graph if present */}
                       {currentQ.graph_data?.imageDataUrl && (
-                        <div className="my-2.5 flex flex-col items-start">
+                        <div className="flex flex-col items-start">
                           <div
                             onClick={() => setZoomedImage(zoomedImage === currentQ.graph_data?.imageDataUrl ? null : (currentQ.graph_data?.imageDataUrl || null))}
-                            className="relative group cursor-zoom-in p-2 bg-slate-50/80 dark:bg-slate-850 hover:bg-slate-100/90 dark:hover:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700 transition-all shadow-xs"
-                            title="Qrafiki böyütmək üçün üzərinə klikləyin"
+                            className="relative group cursor-zoom-in p-2 bg-white dark:bg-white/5 rounded-2xl border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)]"
+                            title="Böyütmək üçün klikləyin"
                           >
                             <img
                               src={currentQ.graph_data.imageDataUrl}
-                              alt="Sual Qrafiki"
-                              className="max-h-56 rounded-lg object-contain"
+                              alt="Sual qrafiki"
+                              className="max-h-64 rounded-xl object-contain"
                             />
-                            <div className="absolute bottom-3 right-3 px-2 py-1 rounded-md bg-black/75 text-white text-[11px] font-semibold flex items-center gap-1 opacity-90 group-hover:opacity-100 transition-opacity backdrop-blur-xs shadow-md">
-                              <ZoomIn className="w-3.5 h-3.5 text-amber-400" />
-                              <span>Böyütmək üçün klikləyin</span>
-                            </div>
+                            <span className="absolute bottom-3.5 right-3.5 w-8 h-8 rounded-full grid place-items-center bg-white/90 dark:bg-[#111B2E]/90 text-slate-600 dark:text-slate-200 shadow-sm opacity-80 group-hover:opacity-100 transition-opacity" aria-hidden="true">
+                              <ZoomIn className="w-4 h-4" />
+                            </span>
                           </div>
                         </div>
                       )}
@@ -2314,38 +2062,29 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
                           shuffleSeed={sessionId || test?.id || 'student'}
                         />
                       ) : currentQ.question_type === 'situation' ? (
-                        <div className="pt-2 flex flex-col gap-2">
-                          <div className="flex items-center justify-between">
-                            <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                              <Edit3 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                              <span>Yazılı Cavab Sahəsi:</span>
-                            </label>
-                            <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950 border border-indigo-200 dark:border-indigo-800 px-2 py-0.5 rounded-full">
-                              {currentQ.situation_grading_mode === 'dim_tiered' ? 'DİM Modeli' : '10 Açar Sözlə'} • {currentQ.points || 6} bal
-                            </span>
-                          </div>
+                        <div className="flex flex-col gap-2">
+                          <label htmlFor="sit-answer" className="text-[13px] font-semibold text-slate-500 dark:text-slate-400">Cavabın</label>
                           <textarea
-                            rows={5}
+                            id="sit-answer"
+                            rows={6}
                             value={answers[currentQ.id] || ''}
                             onChange={(e) => handleSelectAnswer(currentQ.id, e.target.value)}
-                            placeholder="Situasiya üzrə cavabınızı, elmi izahatınızı və əsaslandıran arqumentlərinizi ətraflı şəkildə buraya yazın..."
-                            className="w-full px-4 py-3 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-850 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 text-slate-800 dark:text-slate-100 leading-relaxed font-sans"
+                            placeholder="Cavabını və izahını bura yaz"
+                            className="w-full px-4 py-3 text-[15px] bg-white dark:bg-transparent border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] rounded-2xl focus:outline-none focus:border-[#1677FF] focus:ring-4 focus:ring-[#1677FF]/10 text-slate-800 dark:text-slate-100 leading-relaxed placeholder:text-slate-400 transition-[border-color,box-shadow]"
                           />
                         </div>
                       ) : isOpenQuestion(currentQ) ? (
                         /* Open-Ended / Numeric Input */
-                        <div className="pt-2 flex flex-col gap-2.5">
+                        <div className="flex flex-col gap-2">
                           <div className="flex items-center justify-between">
-                            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                              Cavabınızı daxil edin:
-                            </label>
+                            <label htmlFor="open-answer" className="text-[13px] font-semibold text-slate-500 dark:text-slate-400">Cavabın</label>
                             <button
                               type="button"
                               onClick={() => setShowStudentVisualMath(true)}
-                              className="px-2.5 py-1 text-xs font-bold rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all hover:scale-[1.02]"
+                              className="h-8 px-3 text-[13px] font-semibold rounded-full text-[#1677FF] dark:text-[#60A9FF] hover:bg-[#EAF3FF] dark:hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer transition-[background-color]"
                             >
-                              <Calculator className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                              <span>Word Equation Redaktoru</span>
+                              <Calculator className="w-4 h-4" />
+                              Düstur yaz
                             </button>
                           </div>
 
@@ -2353,18 +2092,16 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
                             type="text"
                             value={answers[currentQ.id] || ''}
                             onChange={(e) => handleSelectAnswer(currentQ.id, e.target.value)}
-                            placeholder="Cavabınızı bura yazın və ya Word Equation Redaktorundan istifadə edin..."
-                            className="w-full px-4 py-3 text-base font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-850 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
+                            id="open-answer"
+                            placeholder="Cavabı bura yaz"
+                            className="w-full h-12 px-4 text-base font-semibold bg-white dark:bg-transparent border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] rounded-2xl focus:outline-none focus:border-[#1677FF] focus:ring-4 focus:ring-[#1677FF]/10 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 placeholder:font-normal transition-[border-color,box-shadow]"
                           />
 
                           {/* Şagirdin daxil etdiyi cavabın canlı böyük riyazi dərslik görünüşü */}
                           {answers[currentQ.id] && (
-                            <div className="mt-2.5 p-3.5 bg-indigo-50/80 dark:bg-slate-850 border border-indigo-200 dark:border-indigo-900/50 rounded-xl shadow-xs">
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-1.5">
-                                <Calculator className="w-4 h-4 text-indigo-500" />
-                                <span>Cavabınızın Canlı Riyazi Görünüşü:</span>
-                              </div>
-                              <div className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 dark:text-white overflow-x-auto py-1 leading-normal option-math-large">
+                            <div className="px-4 py-3 bg-[#F3F7FD] dark:bg-white/5 rounded-2xl">
+                              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Önizləmə</p>
+                              <div className="text-xl font-bold text-slate-900 dark:text-white overflow-x-auto leading-normal option-math-large">
                                 <MathRenderer content={answers[currentQ.id]} />
                               </div>
                             </div>
@@ -2380,24 +2117,25 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
                                 key={opt.id}
                                 type="button"
                                 onClick={() => handleSelectAnswer(currentQ.id, opt.id)}
-                                className={`w-full flex items-start gap-3.5 px-4 py-3 rounded-xl border text-left transition-all cursor-pointer ${isSelected
-                                  ? 'bg-emerald-50/90 dark:bg-cyan-950/80 border-emerald-600 dark:border-cyan-500 ring-1 ring-emerald-600 dark:ring-cyan-500/30 text-emerald-950 dark:text-white font-bold shadow-2xs'
-                                  : 'bg-white dark:bg-slate-800/80 border-slate-200/90 dark:border-slate-700 hover:border-[#007AFF]/50 dark:hover:border-cyan-600 text-slate-800 dark:text-slate-200 font-medium'
+                                aria-pressed={isSelected}
+                                className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl border text-left transition-[background-color,border-color] cursor-pointer ${isSelected
+                                  ? 'bg-[#EAF3FF] dark:bg-[#1677FF]/15 border-[#1677FF] dark:border-[#60A9FF] text-slate-900 dark:text-white'
+                                  : 'bg-white dark:bg-transparent border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] hover:border-[#1677FF]/50 hover:bg-[#F8FBFF] dark:hover:bg-white/5 text-slate-800 dark:text-slate-200'
                                   }`}
                               >
-                                <span className={`w-7 h-7 rounded-lg font-extrabold text-xs flex items-center justify-center shrink-0 transition-colors mt-0.5 ${isSelected
-                                  ? 'bg-emerald-600 dark:bg-cyan-600 text-white shadow-2xs'
-                                  : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                                <span className={`w-8 h-8 rounded-full font-bold text-[13px] flex items-center justify-center shrink-0 transition-[background-color,color] ${isSelected
+                                  ? 'bg-[#1677FF] text-white'
+                                  : 'bg-[#F3F7FD] dark:bg-white/10 text-slate-600 dark:text-slate-300'
                                   }`}>
                                   {opt.id}
                                 </span>
 
-                                <span className="flex-1 text-[13px] leading-relaxed text-left font-medium overflow-x-auto py-0.5 option-math-large">
+                                <span className="flex-1 text-[15px] leading-relaxed text-left font-medium overflow-x-auto option-math-large">
                                   <MathRenderer content={opt.text ? opt.text.replace(/^[A-E]\)\s*/i, '').trim() : ''} />
                                 </span>
 
                                 {isSelected && (
-                                  <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-cyan-400 shrink-0 mt-0.5" />
+                                  <CheckCircle className="w-5 h-5 text-[#1677FF] dark:text-[#60A9FF] shrink-0" />
                                 )}
                               </button>
                             );
@@ -2411,116 +2149,131 @@ export const InteractiveTestTaking: React.FC<InteractiveTestTakingProps> = ({
             </div>
 
             {/* Sticky Bottom Navigation Bar */}
-            <div className="sticky bottom-0 z-30 w-full bg-white/90 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 py-3 px-4 sm:px-8 shadow-sm flex items-center justify-between gap-3 select-none">
+            <div className="sticky bottom-0 z-30 w-full bg-white dark:bg-[#111B2E] border-t border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] py-3 px-4 sm:px-8 flex items-center justify-between gap-3 select-none">
               <button
                 disabled={currentIndex === 0}
                 onClick={() => setCurrentIndex(currentIndex - 1)}
-                className="px-4 py-2.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 disabled:opacity-35 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer disabled:cursor-not-allowed"
-                title="Əvvəlki sual (Klaviatura: Sol Ox ←)"
+                className="h-11 px-4 rounded-full text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-[#F3F7FD] dark:hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed inline-flex items-center gap-1.5 transition-[background-color] cursor-pointer"
+                title="Əvvəlki sual (←)"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>Əvvəlki</span>
+                Əvvəlki
               </button>
 
-              {/* Orta hissə: Cari Sual Məlumatı */}
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
-                  Sual <strong className="text-indigo-600 dark:text-indigo-400 font-black">{currentIndex + 1}</strong> / {questions.length}
-                </span>
-                <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
-                  Cavablanan: <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{answeredCount}</strong>
-                </span>
-              </div>
+              <span className="text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+                {answeredCount} / {questions.length} cavablanıb
+              </span>
 
               {currentIndex === questions.length - 1 ? (
                 <button
                   onClick={() => setShowConfirmSubmit(true)}
-                  className="px-5 sm:px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md shadow-emerald-500/20 flex items-center gap-2 transition-all cursor-pointer"
+                  className="h-11 px-6 rounded-full bg-[#1677FF] hover:bg-[#0F66E6] text-white text-sm font-bold inline-flex items-center gap-2 active:scale-[.975] transition-[background-color,transform] cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Testi Tamamla və Təhvil Ver</span>
+                  Təhvil ver
                 </button>
               ) : (
                 <button
                   onClick={() => setCurrentIndex(currentIndex + 1)}
-                  className="px-5 sm:px-6 py-2.5 bg-[#007AFF] hover:bg-[#0066D6] text-white rounded-xl text-xs font-black shadow-md shadow-sky-500/20 flex items-center gap-1.5 transition-all cursor-pointer"
-                  title="Növbəti sual (Klaviatura: Sağ Ox →)"
+                  className="h-11 px-6 rounded-full bg-[#1677FF] hover:bg-[#0F66E6] text-white text-sm font-bold inline-flex items-center gap-1.5 active:scale-[.975] transition-[background-color,transform] cursor-pointer"
+                  title="Növbəti sual (→)"
                 >
-                  <span>Növbəti</span>
+                  Növbəti
                   <ChevronRight className="w-4 h-4" />
                 </button>
               )}
             </div>
           </div>
 
-          {/* ================================================================= */}
-          {/* 1. & 2. SAĞ KƏNAR: 6-SÜTUNLU KOMPAKT SUAL NÖMRƏLƏRİ PANELİ         */}
-          {/* ================================================================= */}
-          <aside className="w-full lg:w-72 xl:w-80 shrink-0 border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900 backdrop-blur-md flex flex-col justify-between p-4 sm:p-5 overflow-y-auto scrollbar-thin">
-            <div>
-              {/* Panel Başlığı */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-3">
-                <div className="flex items-center gap-2">
-                  <LayoutGrid className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                  <span className="text-xs font-black uppercase text-slate-800 dark:text-slate-100 tracking-wider">
-                    Sual Paneli
-                  </span>
-                </div>
-                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                  <strong className="text-emerald-600 dark:text-emerald-400 font-black">{answeredCount}</strong> / {questions.length}
-                </div>
-              </div>
+          <aside className="w-full lg:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] bg-white dark:bg-[#111B2E] p-5 overflow-y-auto scrollbar-thin">
+            {(() => {
+              const total = Math.max(1, questions.length);
+              const pct = Math.round((answeredCount / total) * 100);
+              const totalSec = Math.max(1, (test?.duration_minutes || 45) * 60);
+              const timePct = Math.min(100, Math.max(0, Math.round((timeLeftSeconds / totalSec) * 100)));
+              const emptyCount = questions.length - answeredCount;
+              const firstEmpty = questions.findIndex((q) => !(answers[q.id] && answers[q.id].trim() !== ''));
+              const R = 30;
+              const C = 2 * Math.PI * R;
+              return (
+                <div className="mb-6">
+                  <div className="flex items-center gap-4">
+                    <svg width="76" height="76" viewBox="0 0 76 76" className="shrink-0 -rotate-90" aria-hidden="true">
+                      <circle cx="38" cy="38" r={R} fill="none" strokeWidth="7" className="stroke-[#EAF3FF] dark:stroke-white/10" />
+                      <circle
+                        cx="38" cy="38" r={R} fill="none" strokeWidth="7" strokeLinecap="round"
+                        className="stroke-[#1677FF] dark:stroke-[#60A9FF] transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
+                        strokeDasharray={C}
+                        strokeDashoffset={C - (C * pct) / 100}
+                      />
+                    </svg>
+                    <div>
+                      <p className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">{pct}%</p>
+                      <p className="text-[13px] text-slate-500 dark:text-slate-400">{answeredCount} / {questions.length} cavablanıb</p>
+                    </div>
+                  </div>
 
-              {/* Rəng Göstəricisi (Legend - Tələb 2) */}
-              <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/80 mb-3.5 text-[11px]">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3.5 h-3.5 rounded-md bg-emerald-600 border border-emerald-700 shrink-0" />
-                  <span className="text-slate-700 dark:text-slate-300 font-bold truncate">Cavablandırılıb</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-3.5 h-3.5 rounded-md bg-amber-400 border border-amber-500 shrink-0" />
-                  <span className="text-slate-700 dark:text-slate-300 font-bold truncate">Boş qalıb</span>
-                </div>
-              </div>
+                  <div className="mt-5 grid grid-cols-2 gap-2">
+                    <div className="rounded-2xl bg-[#F3F7FD] dark:bg-white/5 px-3.5 py-2.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Boş</p>
+                      <p className="text-lg font-bold text-slate-900 dark:text-white tabular-nums">{emptyCount}</p>
+                    </div>
+                    <div className="rounded-2xl bg-[#F3F7FD] dark:bg-white/5 px-3.5 py-2.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Cari</p>
+                      <p className="text-lg font-bold text-slate-900 dark:text-white tabular-nums">{currentIndex + 1}</p>
+                    </div>
+                  </div>
 
-              {/* Kompakt və Səliqəli Sual Paneli (Ölçüləri kiçildilmiş, nazik kənar xətlər, aydın nömrələr) */}
-              <div className="grid grid-cols-6 sm:grid-cols-7 xl:grid-cols-8 gap-1 w-full">
-                {questions.map((q, idx) => {
-                  const isAnswered = !!answers[q.id] && answers[q.id].trim() !== '';
-                  const isCurrent = idx === currentIndex;
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                      <span>Qalan vaxt</span>
+                      <span className={`font-semibold tabular-nums ${timeLeftSeconds < 300 ? 'text-rose-600 dark:text-rose-300' : 'text-slate-700 dark:text-slate-200'}`}>{formatTime(timeLeftSeconds)}</span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 rounded-full bg-[#EAF3FF] dark:bg-white/10 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-1000 ease-linear motion-reduce:transition-none ${timeLeftSeconds < 300 ? 'bg-rose-500' : 'bg-[#1677FF] dark:bg-[#60A9FF]'}`}
+                        style={{ width: `${timePct}%` }}
+                      />
+                    </div>
+                  </div>
 
-                  return (
+                  {firstEmpty >= 0 && firstEmpty !== currentIndex && (
                     <button
-                      key={q.id || idx}
                       type="button"
-                      onClick={() => setCurrentIndex(idx)}
-                      className={`h-7 w-7 sm:h-7.5 sm:w-7.5 mx-auto rounded-md font-bold text-[11px] sm:text-xs flex items-center justify-center transition-all cursor-pointer select-none ${isCurrent
-                        ? 'ring-2 ring-indigo-600 dark:ring-indigo-400 ring-offset-1 dark:ring-offset-slate-900 scale-105 z-10 shadow-xs '
-                        : 'hover:scale-105 hover:shadow-2xs '
-                        } ${isAnswered
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700/60 shadow-2xs'
-                          : 'bg-amber-400 hover:bg-amber-500 text-slate-950 border border-amber-500/60 shadow-2xs'
-                        }`}
-                      title={`Sual ${idx + 1}: ${isAnswered ? 'Cavablandırılıb' : 'Cavablandırılmayıb'}`}
+                      onClick={() => setCurrentIndex(firstEmpty)}
+                      className="mt-4 w-full h-10 rounded-full text-[13px] font-semibold text-[#1677FF] dark:text-[#60A9FF] bg-[#EAF3FF] dark:bg-white/5 hover:bg-[#DCEBFF] dark:hover:bg-white/10 transition-[background-color] cursor-pointer"
                     >
-                      {idx + 1}
+                      Boş suala keç ({firstEmpty + 1})
                     </button>
-                  );
-                })}
-              </div>
+                  )}
+                </div>
+              );
+            })()}
+            <p className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 mb-3">Suallar</p>
+            <div className="grid grid-cols-6 gap-1.5">
+              {questions.map((q, idx) => {
+                const isAnswered = !!answers[q.id] && answers[q.id].trim() !== '';
+                const isCurrent = idx === currentIndex;
+                return (
+                  <button
+                    key={q.id || idx}
+                    type="button"
+                    onClick={() => setCurrentIndex(idx)}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    className={`h-9 rounded-xl text-[13px] font-semibold tabular-nums transition-[background-color,color,box-shadow] cursor-pointer ${isAnswered
+                      ? 'bg-[#1677FF] text-white hover:bg-[#0F66E6]'
+                      : 'bg-[#F3F7FD] dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-[#EAF3FF] dark:hover:bg-white/10'
+                      } ${isCurrent ? 'ring-2 ring-offset-2 ring-[#1677FF] ring-offset-white dark:ring-offset-[#111B2E] dark:ring-[#60A9FF]' : ''}`}
+                    title={`Sual ${idx + 1}: ${isAnswered ? 'cavablanıb' : 'boş'}`}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
             </div>
-
-            {/* Panel Aşağı Düyməsi: Testi Tamamla */}
-            <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setShowConfirmSubmit(true)}
-                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-indigo-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98"
-              >
-                <Send className="w-4 h-4" />
-                <span>Testi Tamamla və Təhvil Ver</span>
-              </button>
+            <div className="mt-4 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#1677FF]" />Cavablanıb</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#E6EFFA] dark:bg-white/20" />Boş</span>
             </div>
           </aside>
         </main>

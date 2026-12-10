@@ -36,6 +36,20 @@ const DEFAULT_SAMPLE_TESTS: Test[] = [];
 
 export const api = {
   // Auth
+  // Google / Apple: Supabase access token-i yerli hesab tokeninə dəyişir
+  async oauthLogin(accessToken: string, role: 'teacher' | 'student'): Promise<{ token: string; user: User }> {
+    const r = await fetch(`${API_BASE}/auth/oauth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ access_token: accessToken, role }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Giriş alınmadı');
+    localStorage.setItem('edunex_user', JSON.stringify(data.user));
+    localStorage.setItem('edunex_token', data.token);
+    return data;
+  },
+
   async login(identifier: string, password: string, role?: 'admin' | 'teacher' | 'student'): Promise<{ token: string; user: User }> {
     let res: Response;
     try {
@@ -306,6 +320,31 @@ export const api = {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'İstifadəçi yenilənə bilmədi');
+    return data;
+  },
+
+  async getPaidRequests(): Promise<any[]> {
+    const res = await fetch(`${API_BASE}/admin/paid-requests`, { headers: this.getAuthHeaders() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'İstəklər yüklənmədi');
+    return data;
+  },
+
+  async reviewPaidTest(id: string, action: 'approve' | 'reject'): Promise<any> {
+    const res = await fetch(`${API_BASE}/admin/tests/${id}/paid-review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Əməliyyat uğursuz oldu');
+    return data;
+  },
+
+  async deleteUser(id: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/users/${id}`, { method: 'DELETE', headers: this.getAuthHeaders() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Silinmədi');
     return data;
   },
 
@@ -768,6 +807,46 @@ export const api = {
     return { message: 'Sual silindi' };
   },
 
+  async linkQuestionExplanationVideo(
+    questionId: string,
+    videoUrl: string,
+    explanationNote?: string
+  ): Promise<{ success: boolean; question?: any }> {
+    try {
+      const res = await fetch(`${API_BASE}/questions/${encodeURIComponent(questionId)}/explanation-video`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          video_url: videoUrl,
+          explanation: explanationNote,
+        }),
+      });
+      if (res.ok) return await res.json();
+    } catch {}
+    // Local fallback: update stored tests in localStorage if present
+    try {
+      const localTests = getStoredTests();
+      let changed = false;
+      const updated = localTests.map((t) => {
+        if (!Array.isArray(t.questions)) return t;
+        const nextQs = t.questions.map((q) => {
+          if (q.id === questionId) {
+            changed = true;
+            return {
+              ...q,
+              video_url: videoUrl,
+              explanation: explanationNote?.trim() ? explanationNote.trim() : q.explanation,
+            };
+          }
+          return q;
+        });
+        return changed ? { ...t, questions: nextQs } : t;
+      });
+      if (changed) saveStoredTests(updated);
+    } catch {}
+    return { success: true };
+  },
+
   async sendBankQuestionsToTest(question_ids: string[], target_mode: 'interactive' | 'answered', title?: string, subject?: string): Promise<any> {
     try {
       const res = await fetch(`${API_BASE}/question-banks/send-to-test`, {
@@ -985,7 +1064,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/exam/start`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
         body: JSON.stringify({
           test_id,
           student_name,
@@ -2009,12 +2088,13 @@ export const api = {
   },
 
   // Results & Analytics
-  async getResults(filters: { teacher_id?: string; test_id?: string } = {}): Promise<TestSession[]> {
+  async getResults(filters: { teacher_id?: string; test_id?: string; mine?: boolean } = {}): Promise<TestSession[]> {
     const params = new URLSearchParams();
     if (filters.teacher_id) params.append('teacher_id', filters.teacher_id);
     if (filters.test_id) params.append('test_id', filters.test_id);
+    if (filters.mine) params.append('mine', '1');
     try {
-      const res = await fetch(`${API_BASE}/results?${params.toString()}`);
+      const res = await fetch(`${API_BASE}/results?${params.toString()}`, { headers: this.getAuthHeaders() });
       if (res.ok) return await res.json();
     } catch {}
 
@@ -2043,7 +2123,7 @@ export const api = {
   // Classes & Students
   async getClasses(): Promise<ClassItem[]> {
     try {
-      const res = await fetch(`${API_BASE}/classes`);
+      const res = await fetch(`${API_BASE}/classes`, { headers: this.getAuthHeaders() });
       if (res.ok) return await res.json();
     } catch {}
     return [];
@@ -2065,7 +2145,7 @@ export const api = {
     const params = new URLSearchParams();
     if (class_id) params.append('class_id', class_id);
     try {
-      const res = await fetch(`${API_BASE}/students?${params.toString()}`);
+      const res = await fetch(`${API_BASE}/students?${params.toString()}`, { headers: this.getAuthHeaders() });
       if (res.ok) return await res.json();
     } catch {}
     return [];

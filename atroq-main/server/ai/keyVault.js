@@ -1,8 +1,49 @@
 // server/ai/keyVault.js
 // EDUNEX - Secure Server-Side Key Vault & Configuration Manager
 
+import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { SUPPORTED_PROVIDERS } from './types.js';
+
+// ---- At-rest encryption for provider API keys (AES-256-GCM) ----
+// AI_KEY_ENCRYPTION_KEY: 32 bytes, given as 64 hex chars or base64. Keys saved before this
+// change are plain text; they still work and are re-encrypted on first read once the env key is set.
+const ENC_PREFIX = 'enc:v1:';
+
+function getEncryptionKey() {
+  const raw = (process.env.AI_KEY_ENCRYPTION_KEY || '').trim();
+  if (!raw) return null;
+  const buf = /^[0-9a-fA-F]{64}$/.test(raw) ? Buffer.from(raw, 'hex') : Buffer.from(raw, 'base64');
+  if (buf.length !== 32) {
+    throw new Error('AI_KEY_ENCRYPTION_KEY 32 bayt (64 hex simvol və ya base64) olmalıdır.');
+  }
+  return buf;
+}
+
+export function encryptSecret(plain) {
+  const key = getEncryptionKey();
+  if (!key) throw new Error('AI_KEY_ENCRYPTION_KEY təyin edilməyib; API açarı saxlanıla bilməz.');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return ENC_PREFIX + [iv, tag, enc].map((b) => b.toString('base64')).join(':');
+}
+
+export function decryptSecret(value) {
+  if (!value || !value.startsWith(ENC_PREFIX)) return value; // legacy plain-text row
+  try {
+    const key = getEncryptionKey();
+    if (!key) return null;
+    const [iv, tag, enc] = value.slice(ENC_PREFIX.length).split(':').map((p) => Buffer.from(p, 'base64'));
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
+  } catch (e) {
+    console.error('[KeyVault] Açar deşifrə edilə bilmədi:', e.message);
+    return null;
+  }
+}
 
 // Initialize the database table for AI provider configs
 export function initKeyVaultTable() {
@@ -46,7 +87,15 @@ export class KeyVault {
     // 1. Check database first
     const row = db.prepare('SELECT api_key, is_active FROM AiProviderConfigs WHERE provider = ?').get(provider);
     if (row && row.is_active && row.api_key) {
-      return row.api_key.trim();
+      const stored = row.api_key.trim();
+      const plain = decryptSecret(stored);
+      if (plain) {
+        // Lazily encrypt legacy plain-text keys once the encryption key is configured.
+        if (!stored.startsWith(ENC_PREFIX) && getEncryptionKey()) {
+          db.prepare('UPDATE AiProviderConfigs SET api_key = ? WHERE provider = ?').run(encryptSecret(plain), provider);
+        }
+        return plain;
+      }
     }
 
     // 2. Check environment variables as secondary fallback
@@ -81,6 +130,7 @@ export class KeyVault {
       throw new Error('API açarı boş ola bilməz.');
     }
     const cleanKey = apiKey.trim();
+    const storedKey = encryptSecret(cleanKey);
     const now = new Date().toISOString();
 
     const existing = db.prepare('SELECT provider FROM AiProviderConfigs WHERE provider = ?').get(provider);
@@ -89,12 +139,12 @@ export class KeyVault {
         UPDATE AiProviderConfigs 
         SET api_key = ?, default_model = COALESCE(?, default_model), is_active = 1, updated_at = ?
         WHERE provider = ?
-      `).run(cleanKey, defaultModel, now, provider);
+      `).run(storedKey, defaultModel, now, provider);
     } else {
       db.prepare(`
         INSERT INTO AiProviderConfigs (provider, api_key, default_model, is_active, created_at, updated_at)
         VALUES (?, ?, ?, 1, ?, ?)
-      `).run(provider, cleanKey, defaultModel, now, now);
+      `).run(provider, storedKey, defaultModel, now, now);
     }
 
     return { success: true, maskedKey: maskApiKey(cleanKey) };

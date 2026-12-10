@@ -1,6 +1,8 @@
 import React from 'react';
 
 interface TestCardThumbnailProps {
+  id?: string;
+  index?: number;
   title: string;
   subject?: string;
   grade?: string;
@@ -13,36 +15,36 @@ const SAMPLE_THUMBNAILS = [
   './thumbnails/kimya.jpg',
   './thumbnails/edebiyyat.jpg',
   './thumbnails/cografiya.jpg',
+  './thumbnails/buraxilis-9.jpg',
+  './thumbnails/riyaziyyat-9.jpg',
+  './thumbnails/tarix-cografiya-11.jpg',
+  './thumbnails/azerbaycan-dili-9.jpg',
 ] as const;
 
-function pickThumbnailUrl(title: string, subject?: string): string {
-  const s = (subject || '').toLowerCase();
-  if (s.includes('fizika')) return './thumbnails/fizika.jpg';
-  if (s.includes('kimya') || s.includes('biologiya')) return './thumbnails/kimya.jpg';
-  if (s.includes('ədəbiyyat') || s.includes('edebiyyat') || s.includes('azərbaycan') || s.includes('tədris dili')) {
-    return './thumbnails/edebiyyat.jpg';
+export function pickThumbnailUrl(title: string, id?: string, index?: number): string {
+  // Siyahıda ardıcıl index üçün növbə ilə təkrarlanmayan paylanma
+  if (typeof index === 'number' && Number.isFinite(index)) {
+    return SAMPLE_THUMBNAILS[index % SAMPLE_THUMBNAILS.length];
   }
-  if (s.includes('coğrafiya') || s.includes('cografiya') || s.includes('tarix')) {
-    return './thumbnails/cografiya.jpg';
-  }
-
-  // Deterministic random selection from the 4 sample thumbnails based on title + subject
-  const seed = `${title || ''}|${subject || ''}`;
-  let hash = 0;
+  const seed = `${id || ''}|${title || ''}`;
+  let hash = 2166136261;
   for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
   }
   return SAMPLE_THUMBNAILS[hash % SAMPLE_THUMBNAILS.length];
 }
 
 export const TestCardThumbnail: React.FC<TestCardThumbnailProps> = ({
+  id,
+  index,
   title,
   subject,
   grade,
   badge,
   badgeTone = 'free',
 }) => {
-  const imgUrl = pickThumbnailUrl(title, subject);
+  const imgUrl = pickThumbnailUrl(title, id, index);
   const badgeClass =
     badgeTone === 'paid'
       ? 'bg-amber-500 text-white'

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { api } from '../lib/api';
 import { ShoppingBag, Edit3, Trash2, Globe, EyeOff, Plus, CheckCircle2 } from 'lucide-react';
 
 interface AdminStoreManagerProps {
@@ -17,7 +18,7 @@ export const AdminStoreManager: React.FC<AdminStoreManagerProps> = ({
   const loadTests = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/store/admin-tests');
+      const res = await fetch('/api/store/admin-tests', { headers: api.getAuthHeaders() as HeadersInit });
       if (res.ok) setTests(await res.json());
     } catch {
       // ignore
@@ -33,7 +34,7 @@ export const AdminStoreManager: React.FC<AdminStoreManagerProps> = ({
   const updateTest = async (id: string, patch: Record<string, any>) => {
     const res = await fetch(`/api/store/tests/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(api.getAuthHeaders() as Record<string, string>) },
       body: JSON.stringify(patch),
     });
     if (res.ok) {

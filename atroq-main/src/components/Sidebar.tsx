@@ -2,12 +2,14 @@
 // ATROQ EDUNEX - Lingora-Inspired Clean SaaS Navigation Sidebar
 // Bütün ikonlar həm açıq (252px), həm bağlı (72px) rejimdə eyni x=36px mərkəz xəttinə sabit bağlanıb.
 
+import { BiloraMark } from './BiloraMark';
 import React from 'react';
 import { UserRole } from '../types';
 import { useThemeLanguage } from '../context/ThemeLanguageContext';
 import { getTabTitle, UI_TRANSLATIONS, type SupportedLang } from '../lib/navTranslations';
 import { TEACHER_CATEGORIES, getTeacherParentCategory } from '../lib/teacherCategories';
 import {
+  X,
   Home,
   Info,
   ShoppingBag,
@@ -37,7 +39,6 @@ import {
 export type TeacherTab =
   | 'dashboard'
   | 'teacher_lessons'
-  | 'lesson_plans'
   | 'reels'
   | 'cat_test_engineering'
   | 'cat_exams'
@@ -182,6 +183,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { language, t } = useThemeLanguage();
   const lang: SupportedLang = language === 'en' || language === 'ru' ? language : 'az';
   const parentCategory = role === 'teacher' ? getTeacherParentCategory(activeTab) : null;
+  const [promoHidden, setPromoHidden] = React.useState(() => {
+    try {
+      return localStorage.getItem('bilora_sidebar_promo_hidden') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const hidePromo = () => {
+    setPromoHidden(true);
+    try {
+      localStorage.setItem('bilora_sidebar_promo_hidden', '1');
+    } catch {}
+  };
 
   const soonLabel: Record<SupportedLang, string> = {
     az: 'Tezliklə',
@@ -196,6 +210,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'student_learn',
       label: getTabTitle('student_learn', lang),
       icon: BookOpen,
+      disabled: true,
+      comingSoonBadge: soonLabel,
     },
     { id: 'reels', label: 'Video', icon: CirclePlay },
     { id: 'enter_test', label: getTabTitle('enter_test', lang) || 'Testə Daxil Ol', icon: PlusCircle },
@@ -241,23 +257,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         onClick={() => {
           if (!isDisabled) onSelectTab(cat.id);
         }}
-        className={`w-full h-8.5 flex items-center justify-between px-1.5 rounded-xl text-[12.5px] antialiased harmony-glass-item group relative overflow-hidden ${
+        className={`w-full h-11 flex items-center justify-between px-1.5 rounded-2xl text-[13px] antialiased transition-colors duration-150 group relative overflow-hidden ${
           isDisabled
             ? 'opacity-55 cursor-not-allowed text-slate-500 dark:text-slate-400 font-medium'
             : isActive
-              ? 'harmony-glass-item-active text-[#0050B3] dark:text-[#7CC0FF] font-bold cursor-pointer'
-              : 'text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white font-medium cursor-pointer'
+              ? 'brand-soft text-[#1677FF] font-bold dark:text-[#9FC8FF] cursor-pointer'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-[#F1F4FE] dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer'
         }`}
         title={isDisabled ? `${itemLabel} — ${badgeText}` : itemLabel}
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`w-8 h-8 flex items-center justify-center shrink-0 transition-colors duration-200 ${
+            className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-150 ${
               isDisabled
                 ? 'text-amber-500/80 dark:text-amber-400/75'
                 : isActive
-                  ? 'text-[#1677FF] dark:text-[#69B1FF]'
-                  : 'text-[#1677FF]/75 dark:text-[#60A9FF]/80 group-hover:text-[#1677FF] dark:group-hover:text-[#69B1FF]'
+                  ? 'brand-grad text-white shadow-[0_6px_14px_-6px_rgba(111,125,255,0.9)]'
+                  : 'text-slate-400 dark:text-slate-400 group-hover:text-[#1677FF] dark:group-hover:text-[#60A9FF]'
             }`}
           >
             <Icon className="w-[18px] h-[18px]" />
@@ -305,23 +321,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         onClick={() => {
           if (!isDisabled) onSelectTab(item.id);
         }}
-        className={`w-full h-8.5 flex items-center justify-between px-1.5 rounded-xl text-[12.5px] antialiased harmony-glass-item group relative overflow-hidden ${
+        className={`w-full h-11 flex items-center justify-between px-1.5 rounded-2xl text-[13px] antialiased transition-colors duration-150 group relative overflow-hidden ${
           isDisabled
             ? 'opacity-55 cursor-not-allowed text-slate-500 dark:text-slate-400 font-medium'
             : isActive
-              ? 'harmony-glass-item-active text-[#0050B3] dark:text-[#7CC0FF] font-bold cursor-pointer'
-              : 'text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white font-medium cursor-pointer'
+              ? 'brand-soft text-[#1677FF] font-bold dark:text-[#9FC8FF] cursor-pointer'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-[#F1F4FE] dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white font-medium cursor-pointer'
         }`}
         title={isDisabled ? `${itemLabel} — ${badgeText}` : itemLabel}
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`w-8 h-8 flex items-center justify-center shrink-0 transition-colors duration-200 ${
+            className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-150 ${
               isDisabled
                 ? 'text-amber-500/80 dark:text-amber-400/75'
                 : isActive
-                  ? 'text-[#1677FF] dark:text-[#69B1FF]'
-                  : 'text-[#1677FF]/75 dark:text-[#60A9FF]/80 group-hover:text-[#1677FF] dark:group-hover:text-[#69B1FF]'
+                  ? 'brand-grad text-white shadow-[0_6px_14px_-6px_rgba(111,125,255,0.9)]'
+                  : 'text-slate-400 dark:text-slate-400 group-hover:text-[#1677FF] dark:group-hover:text-[#60A9FF]'
             }`}
           >
             <Icon className="w-[18px] h-[18px]" />
@@ -354,7 +370,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     );
   };
 
-  const footerUtils =
+  const footerUtils: FlatNavItem[] =
     role === 'student'
       ? [
           { id: 'profile', label: getTabTitle('profile', lang) || 'Şəxsi Məlumatlar', icon: UserCheck },
@@ -368,175 +384,101 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className={`relative bg-white/40 dark:bg-[#0B1426]/55 backdrop-blur-xl border-r border-[#0B1938]/55 dark:border-[#172E66]/80 shadow-[4px_0_24px_-8px_rgba(15,23,42,0.08)] dark:shadow-[4px_0_28px_-8px_rgba(0,0,0,0.45)] flex flex-col justify-between select-none overflow-x-hidden transition-[width] duration-200 ease-out z-30 ${
-        isCollapsed ? 'w-[66px]' : 'w-[224px]'
+      className={`app-sidebar relative m-3 mr-0 h-[calc(100%-24px)] rounded-[24px] bg-white/85 dark:bg-[#111B2E]/90 backdrop-blur-xl border border-white dark:border-[rgba(148,184,238,0.14)] shadow-[0_24px_48px_-32px_rgba(22,119,255,0.55)] flex flex-col justify-between select-none overflow-hidden transition-[width] duration-200 ease-out z-30 ${
+        isCollapsed ? 'w-[72px]' : 'w-[252px]'
       } ${className}`}
     >
       {/* ============================================================== */}
       {/* 1. EDUNEX LOQOSU                                               */}
       {/* ============================================================== */}
-      <div className="relative h-16 shrink-0 px-[18px] border-b border-white/45 dark:border-white/10 flex items-center overflow-hidden">
-        <div
+      <div className="relative shrink-0 px-[18px] pt-4 pb-1 flex items-center">
+        <button
+          type="button"
           onClick={() => onSelectTab(homeTarget)}
-          className="flex items-center gap-2.5 cursor-pointer group min-w-0"
-          title="ATROQ EDUNEX - Ana Səhifə"
+          className="flex items-center gap-2.5 cursor-pointer group min-w-0 text-left"
+          title="Bilora - Ana Səhifə"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#1677FF] via-[#2B8CFF] to-[#5B8DEF] text-white flex items-center justify-center shadow-md shadow-[#1677FF]/25 group-hover:scale-105 transition-transform duration-200 shrink-0">
-            <Sparkle className="w-4.5 h-4.5 fill-white/95 text-white" />
-          </div>
+          <BiloraMark className="size-9 shrink-0 drop-shadow-[0_4px_8px_rgba(47,99,232,0.22)] group-hover:scale-105 transition-transform duration-200" />
           <div
             className={`min-w-0 flex flex-col whitespace-nowrap transition-opacity duration-150 ${
               isCollapsed ? 'opacity-0 w-0 overflow-hidden pointer-events-none' : 'opacity-100'
             }`}
           >
             <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-[15px] tracking-tight text-slate-900 dark:text-white group-hover:text-[#155EEF] dark:group-hover:text-blue-400 transition-colors">
-                ATROQ
-              </span>
-              <span className="text-[12px] font-semibold tracking-tight text-[#155EEF] dark:text-blue-400">
-                Edunex
+              <span className="font-extrabold text-[16px] tracking-tight text-slate-900 dark:text-white">
+                Bilora
               </span>
             </div>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-normal truncate">
               Təhsil platforması
             </span>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* ============================================================== */}
-      {/* 2. MENYU ELEMENTLƏRİ — HARMONYOS FROSTED GLASS QRUPLAR          */}
+      {/* 2. MENYU ELEMENTLƏRİ — LİNGORA TEMİZ DÜZ SİYAHI                */}
       {/* ============================================================== */}
-      <div className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 py-1.5 scrollbar-thin flex flex-col gap-1">
-        {role === 'teacher' ? (
-          <>
-            <div className="harmony-glass-group p-1 flex flex-col gap-0 rounded-2xl bg-white/75 dark:bg-[#0F1B33]/72 backdrop-blur-md border border-slate-500/25 dark:border-slate-500/30 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]">
-              {!isCollapsed && (
-                <div className="px-2 pt-0.5 pb-0 text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300/90">
-                  {lang === 'en' ? 'Main' : lang === 'ru' ? 'Основное' : 'Əsas'}
-                </div>
-              )}
-              {['dashboard', 'cat_test_engineering', 'reels']
-                .map((id) => TEACHER_CATEGORIES.find((c) => c.id === id))
-                .filter((c): c is (typeof TEACHER_CATEGORIES)[number] => Boolean(c))
-                .map(renderTeacherItem)}
-            </div>
+      <div className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 pt-1 pb-2.5 scrollbar-thin flex flex-col justify-between gap-3">
+        <div className="p-1 flex flex-col gap-0.5">
+          {role === 'teacher'
+            ? TEACHER_CATEGORIES.map(renderTeacherItem)
+            : role === 'student'
+              ? studentItems.map(renderFlatItem)
+              : adminItems.map(renderFlatItem)}
+          {/* Parametrlər və Haqqında — eyni siyahının davamı, ayrıca blok yoxdur */}
+          {footerUtils.map((util) => renderFlatItem(util))}
+        </div>
 
-            <div className="harmony-glass-group p-1 flex flex-col gap-0 rounded-2xl bg-white/75 dark:bg-[#0F1B33]/72 backdrop-blur-md border border-slate-500/25 dark:border-slate-500/30 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]">
-              {!isCollapsed && (
-                <div className="px-2 pt-0.5 pb-0 text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300/90">
-                  {lang === 'en' ? 'Tests & Teaching' : lang === 'ru' ? 'Тесты и обучение' : 'Test və Tədris'}
+        {/* Sürətli Lingora aksiyası — scroll sahəsinin içində, menyunu sıxmır */}
+        {!isCollapsed && !promoHidden && (role === 'teacher' || role === 'student') && (
+          <div className="px-1 pb-1">
+            <div className="relative overflow-hidden rounded-[20px] p-3.5 border border-white dark:border-[rgba(148,184,238,0.14)] flex flex-col items-start text-left gap-2 bg-[radial-gradient(90%_70%_at_0%_0%,rgba(235,169,192,0.35)_0%,transparent_60%),radial-gradient(90%_70%_at_100%_0%,rgba(159,211,242,0.45)_0%,transparent_62%),linear-gradient(180deg,#F3F5FC_0%,#FFFFFF_100%)] dark:bg-[radial-gradient(90%_70%_at_0%_0%,rgba(139,124,255,0.25)_0%,transparent_60%),linear-gradient(180deg,#14213A_0%,#111B2E_100%)]">
+              <button
+                type="button"
+                onClick={hidePromo}
+                aria-label="Bağla"
+                title="Bağla"
+                className="absolute top-2.5 right-2.5 size-6 rounded-full grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-white/70 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="size-3.5" />
+              </button>
+              <div className="flex items-center gap-2 pr-6">
+                <div className="size-7 rounded-[10px] brand-grad text-white flex items-center justify-center shrink-0">
+                  <Sparkles className="size-3.5" />
                 </div>
-              )}
-              {[
-                ...TEACHER_CATEGORIES.filter((c) => c.id === 'lesson_plans'),
-                ...TEACHER_CATEGORIES.filter((c) => c.id === 'teacher_lessons'),
-                ...TEACHER_CATEGORIES.filter(
-                  (c) => !['dashboard', 'lesson_plans', 'teacher_lessons', 'reels', 'cat_test_engineering'].includes(c.id)
-                ),
-              ].map(renderTeacherItem)}
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                  {role === 'teacher' ? 'AI Test Studio' : 'Sınaq Portalı'}
+                </span>
+              </div>
+              <p className="text-[10.5px] text-slate-600 dark:text-slate-300 leading-snug">
+                {role === 'teacher'
+                  ? 'Saniyələr içində DİM və ARTİ formatlı test yarat'
+                  : 'Yeni sınaqlarla biliklərini yoxla və irəlilə'}
+              </p>
+              <button
+                type="button"
+                onClick={() => onSelectTab(role === 'teacher' ? 'ai_test' : 'enter_test')}
+                className="w-full h-9 px-3 rounded-full bg-[#1677FF] text-white text-xs font-bold active:scale-[.975] transition-transform cursor-pointer"
+              >
+                {role === 'teacher' ? 'AI ilə Yarat' : 'İmtahana Başla'}
+              </button>
             </div>
-          </>
-        ) : role === 'student' ? (
-          <>
-            <div className="harmony-glass-group p-1 flex flex-col gap-0 rounded-2xl bg-white/75 dark:bg-[#0F1B33]/72 backdrop-blur-md border border-slate-500/25 dark:border-slate-500/30 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]">
-              {!isCollapsed && (
-                <div className="px-2 pt-0.5 pb-0 text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300/90">
-                  {lang === 'en' ? 'Main' : lang === 'ru' ? 'Основное' : 'Əsas'}
-                </div>
-              )}
-              {studentItems.slice(0, 3).map(renderFlatItem)}
-            </div>
-
-            <div className="harmony-glass-group p-1 flex flex-col gap-0 rounded-2xl bg-white/75 dark:bg-[#0F1B33]/72 backdrop-blur-md border border-slate-500/25 dark:border-slate-500/30 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]">
-              {!isCollapsed && (
-                <div className="px-2 pt-0.5 pb-0 text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300/90">
-                  {lang === 'en' ? 'Tests & Results' : lang === 'ru' ? 'Тесты и результаты' : 'Testlər və Nəticələr'}
-                </div>
-              )}
-              {studentItems.slice(3).map(renderFlatItem)}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="harmony-glass-group p-1 flex flex-col gap-0 rounded-2xl bg-white/75 dark:bg-[#0F1B33]/72 backdrop-blur-md border border-slate-500/25 dark:border-slate-500/30 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]">
-              {!isCollapsed && (
-                <div className="px-2 pt-0.5 pb-0 text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300/90">
-                  {lang === 'en' ? 'Management' : lang === 'ru' ? 'Управление' : 'İdarəetmə'}
-                </div>
-              )}
-              {adminItems.slice(0, 4).map(renderFlatItem)}
-            </div>
-
-            <div className="harmony-glass-group p-1 flex flex-col gap-0 rounded-2xl bg-white/75 dark:bg-[#0F1B33]/72 backdrop-blur-md border border-slate-500/25 dark:border-slate-500/30 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]">
-              {!isCollapsed && (
-                <div className="px-2 pt-0.5 pb-0 text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300/90">
-                  {lang === 'en' ? 'Store & Finance' : lang === 'ru' ? 'Магазин и финансы' : 'Mağaza və Maliyyə'}
-                </div>
-              )}
-              {adminItems.slice(4).map(renderFlatItem)}
-            </div>
-          </>
+          </div>
         )}
       </div>
 
       {/* ============================================================== */}
-      {/* 4. SIDEBAR FOOTER — AYRICA HARMONYOS GLASS QRUPU               */}
+      {/* 4. SIDEBAR FOOTER — YALNIZ İKON İLƏ YIĞCAMLAŞDIRMA              */}
       {/* ============================================================== */}
-      <div className="relative px-2 py-1.5 border-t border-white/45 dark:border-white/10 flex flex-col gap-1 shrink-0 overflow-hidden">
-        <div className="harmony-glass-group p-1 flex flex-col gap-0 rounded-2xl bg-white/75 dark:bg-[#0F1B33]/72 backdrop-blur-md border border-slate-500/25 dark:border-slate-500/30 shadow-[0_6px_18px_-6px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]">
-          {!isCollapsed && (
-            <div className="px-2 pt-0.5 pb-0 text-[9.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300/90">
-              {lang === 'en' ? 'System' : lang === 'ru' ? 'Система' : 'Sistem'}
-            </div>
-          )}
-          {footerUtils.map((util) => {
-            const UtilIcon = util.icon;
-            const isUtilActive = activeTab === util.id;
-            return (
-              <button
-                key={util.id}
-                type="button"
-                onClick={() => onSelectTab(util.id)}
-                className={`w-full h-8 flex items-center gap-2.5 px-1.5 rounded-xl text-[12px] font-semibold harmony-glass-item cursor-pointer overflow-hidden group ${
-                  isUtilActive
-                    ? 'harmony-glass-item-active text-[#0050B3] dark:text-[#7CC0FF] font-bold'
-                    : 'text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white'
-                }`}
-                title={util.label}
-              >
-                <div
-                  className={`w-8 h-8 flex items-center justify-center shrink-0 transition-colors duration-200 ${
-                    isUtilActive
-                      ? 'text-[#1677FF] dark:text-[#69B1FF]'
-                      : 'text-[#1677FF]/75 dark:text-[#60A9FF]/80 group-hover:text-[#1677FF] dark:group-hover:text-[#69B1FF]'
-                  }`}
-                >
-                  <UtilIcon className="w-[18px] h-[18px]" />
-                </div>
-                <span
-                  className={`truncate whitespace-nowrap transition-opacity duration-150 ${
-                    isCollapsed ? 'opacity-0 w-0 overflow-hidden' : 'opacity-100'
-                  }`}
-                >
-                  {util.label}
-                </span>
-              </button>
-            );
-          })}
-
+      <div className="relative px-2 py-2 flex flex-col shrink-0 overflow-hidden">
+        <div className="px-1.5 flex flex-col">
           {onToggleCollapse && (
             <div
-              className={`pt-1.5 mt-1 border-t border-slate-200/70 dark:border-white/10 px-1.5 flex items-center ${
-                isCollapsed ? 'justify-center' : 'justify-between'
+              className={`px-1.5 flex items-center ${
+                isCollapsed ? 'justify-center' : 'justify-end'
               }`}
             >
-              {!isCollapsed && (
-                <div
-                  className="w-2 h-2 rounded-full bg-emerald-500 ml-1.5"
-                  title={UI_TRANSLATIONS.systemActive[lang] || 'Sistem aktivdir'}
-                />
-              )}
 
               <button
                 type="button"

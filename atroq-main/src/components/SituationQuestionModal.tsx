@@ -47,33 +47,33 @@ export const SituationQuestionModal: React.FC<SituationQuestionModalProps> = ({
   const [questionText, setQuestionText] = useState<string>(
     initialQuestion?.question_text || ''
   );
+  const sanitizeModelAnswer = (q?: Partial<Question> | null): string => {
+    const raw = (q?.situation_model_answer || q?.correct_answer || '').trim();
+    if (!raw || raw.startsWith('{"L')) return '';
+    return raw;
+  };
+
   const [points, setPoints] = useState<number>(initialQuestion?.points || 6);
-  const [modelAnswer, setModelAnswer] = useState<string>(
-    initialQuestion?.situation_model_answer || initialQuestion?.correct_answer || ''
-  );
+  const [modelAnswer, setModelAnswer] = useState<string>(() => sanitizeModelAnswer(initialQuestion));
   const [gradingMode, setGradingMode] = useState<SituationGradingMode>(
     initialQuestion?.situation_grading_mode || 'keywords_10'
   );
 
-  // 10 Keywords (Array of 10 items)
-  const [keywords, setKeywords] = useState<string[]>(() => {
-    const existing = initialQuestion?.situation_keywords || [];
-    const filled = Array.from({ length: 10 }, (_, i) => existing[i] || '');
-    return filled;
-  });
+  // Dynamic minimal keyword blocks (up to 10)
+  const buildInitialEntries = (q?: Partial<Question> | null) => {
+    const existingKws = (q?.situation_keywords || []).filter((k) => k && k.trim());
+    const map = q?.situation_synonyms || {};
+    return existingKws.slice(0, 10).map((kw) => ({
+      keyword: kw.trim(),
+      synonyms: map[kw] ? map[kw].join(', ') : '',
+    }));
+  };
 
-  // Synonyms mapping (keyword index -> comma-separated string)
-  const [synonyms, setSynonyms] = useState<string[]>(() => {
-    const map = initialQuestion?.situation_synonyms || {};
-    const existingKws = initialQuestion?.situation_keywords || [];
-    return Array.from({ length: 10 }, (_, i) => {
-      const kw = existingKws[i];
-      if (kw && map[kw]) {
-        return map[kw].join(', ');
-      }
-      return '';
-    });
-  });
+  const [keywordEntries, setKeywordEntries] = useState<Array<{ keyword: string; synonyms: string }>>(() =>
+    buildInitialEntries(initialQuestion)
+  );
+  const [newKeywordDraft, setNewKeywordDraft] = useState<string>('');
+  const [newSynonymsDraft, setNewSynonymsDraft] = useState<string>('');
 
   // Delete confirmation modal state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
@@ -87,17 +87,11 @@ export const SituationQuestionModal: React.FC<SituationQuestionModalProps> = ({
     setSituationText(initialQuestion?.situation_text || '');
     setQuestionText(initialQuestion?.question_text || '');
     setPoints(initialQuestion?.points || 6);
-    setModelAnswer(initialQuestion?.situation_model_answer || initialQuestion?.correct_answer || '');
+    setModelAnswer(sanitizeModelAnswer(initialQuestion));
     setGradingMode(initialQuestion?.situation_grading_mode || 'keywords_10');
-    const existingKws = initialQuestion?.situation_keywords || [];
-    setKeywords(Array.from({ length: 10 }, (_, i) => existingKws[i] || ''));
-    const map = initialQuestion?.situation_synonyms || {};
-    setSynonyms(
-      Array.from({ length: 10 }, (_, i) => {
-        const kw = existingKws[i];
-        return kw && map[kw] ? map[kw].join(', ') : '';
-      })
-    );
+    setKeywordEntries(buildInitialEntries(initialQuestion));
+    setNewKeywordDraft('');
+    setNewSynonymsDraft('');
   }, [isOpen, initialQuestion, questionNumber]);
 
   const handleSnippetInsert = (tgt: string, content: string, type: 'text' | 'image') => {
@@ -112,20 +106,25 @@ export const SituationQuestionModal: React.FC<SituationQuestionModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleKeywordChange = (index: number, val: string) => {
-    setKeywords(prev => {
-      const next = [...prev];
-      next[index] = val;
-      return next;
-    });
+  const handleAddKeywordEntry = () => {
+    const kw = newKeywordDraft.trim();
+    if (!kw || keywordEntries.length >= 10) return;
+    setKeywordEntries((prev) => [
+      ...prev,
+      { keyword: kw, synonyms: newSynonymsDraft.trim() },
+    ]);
+    setNewKeywordDraft('');
+    setNewSynonymsDraft('');
   };
 
-  const handleSynonymChange = (index: number, val: string) => {
-    setSynonyms(prev => {
-      const next = [...prev];
-      next[index] = val;
-      return next;
-    });
+  const handleRemoveKeywordEntry = (index: number) => {
+    setKeywordEntries((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleUpdateKeywordEntry = (index: number, field: 'keyword' | 'synonyms', value: string) => {
+    setKeywordEntries((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, [field]: value } : item))
+    );
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -135,17 +134,24 @@ export const SituationQuestionModal: React.FC<SituationQuestionModalProps> = ({
       return;
     }
 
-    // Build synonyms map
+    const finalEntries = [...keywordEntries];
+    if (newKeywordDraft.trim() && finalEntries.length < 10) {
+      finalEntries.push({ keyword: newKeywordDraft.trim(), synonyms: newSynonymsDraft.trim() });
+    }
+
+    // Build synonyms map & 10-slot compatible array
     const synonymsMap: Record<string, string[]> = {};
-    keywords.forEach((kw, i) => {
-      if (kw.trim()) {
-        const synList = (synonyms[i] || '')
+    finalEntries.forEach((entry) => {
+      if (entry.keyword.trim()) {
+        const synList = (entry.synonyms || '')
           .split(',')
           .map(s => s.trim())
           .filter(Boolean);
-        synonymsMap[kw.trim()] = synList;
+        synonymsMap[entry.keyword.trim()] = synList;
       }
     });
+
+    const paddedKeywords = Array.from({ length: 10 }, (_, i) => finalEntries[i]?.keyword.trim() || '');
 
     const questionData: Partial<Question> = {
       question_type: 'situation',
@@ -154,7 +160,7 @@ export const SituationQuestionModal: React.FC<SituationQuestionModalProps> = ({
       points: points || 6,
       correct_answer: modelAnswer.trim(),
       situation_model_answer: modelAnswer.trim(),
-      situation_keywords: keywords.map(k => k.trim()),
+      situation_keywords: paddedKeywords,
       situation_synonyms: synonymsMap,
       situation_grading_mode: gradingMode,
       options: []
@@ -166,7 +172,7 @@ export const SituationQuestionModal: React.FC<SituationQuestionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 animate-in fade-in overflow-y-auto">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-800">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-amber-700 via-amber-600 to-indigo-700 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -385,56 +391,114 @@ export const SituationQuestionModal: React.FC<SituationQuestionModalProps> = ({
             </div>
           </div>
 
-          {/* 5. 10 Açar Söz və ya Əsas Anlayış və Sinonimləri */}
-          <div className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between">
+          {/* 5. Açar Sözlər (Minimal Blok UX — maksimum 10) */}
+          <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/90 dark:border-slate-700/80 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-indigo-600" />
-                  <span>5. 10 Açar Söz / Anlayış və Alternativləri:</span>
+                <label className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#155EEF] dark:text-sky-400" />
+                  <span>5. Açar Sözlər və Sinonimlər</span>
                 </label>
-                <p className="text-[11px] text-slate-500">
-                  Şagird cavabı yoxlanarkən bu 10 anlayış və onların sinonimləri Süni İntellektlə axtarılacaq.
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Yalnız lazım olan açar sözləri əlavə edin (maks. 10). Enter düyməsi ilə sürətli əlavə etmək olar.
                 </p>
               </div>
-              <span className="text-xs font-bold text-indigo-700 font-mono bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
-                {keywords.filter(k => k.trim()).length} / 10 doldurulub
-              </span>
+              <div className="flex items-center gap-2">
+                <div className="w-20 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#155EEF] transition-all duration-300"
+                    style={{ width: `${(keywordEntries.length / 10) * 100}%` }}
+                  />
+                </div>
+                <span className="text-[11px] font-bold text-[#155EEF] dark:text-sky-300 tabular-nums">
+                  {keywordEntries.length} / 10
+                </span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {keywords.map((kw, idx) => (
-                <div
-                  key={idx}
-                  className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 flex flex-col gap-1.5 transition-colors"
+            {/* Sürətli əlavə etmə zolağı */}
+            {keywordEntries.length < 10 && (
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  value={newKeywordDraft}
+                  onChange={(e) => setNewKeywordDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddKeywordEntry();
+                    }
+                  }}
+                  placeholder="Açar söz (məs: Nyutonun II qanunu)"
+                  className="sm:col-span-5 h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-[#155EEF] rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={newSynonymsDraft}
+                  onChange={(e) => setNewSynonymsDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddKeywordEntry();
+                    }
+                  }}
+                  placeholder="Sinonimlər (istəyə bağlı: F=ma, əvəzləyici qüvvə)"
+                  className="sm:col-span-5 h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-[#155EEF] rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!newKeywordDraft.trim()}
+                  onClick={handleAddKeywordEntry}
+                  className="sm:col-span-2 h-9 px-3 rounded-xl bg-[#155EEF] hover:bg-[#1249C4] disabled:opacity-45 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[10px] flex items-center justify-center shrink-0">
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Əlavə et</span>
+                </button>
+              </div>
+            )}
+
+            {/* Minimal Açar Söz Blokları */}
+            {keywordEntries.length === 0 ? (
+              <div className="py-4 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-[11px] text-slate-400 dark:text-slate-500">
+                Hələ açar söz əlavə edilməyib. Yuxarıdan açar söz yazıb <strong>Əlavə et</strong> düyməsinə klikləyin.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {keywordEntries.map((entry, idx) => (
+                  <div
+                    key={idx}
+                    className="group p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:border-[#155EEF]/50 flex items-start gap-2 transition-colors"
+                  >
+                    <span className="w-5 h-5 mt-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-[#155EEF] dark:text-sky-300 font-bold text-[10px] flex items-center justify-center shrink-0 tabular-nums">
                       {idx + 1}
                     </span>
-                    <input
-                      type="text"
-                      value={kw}
-                      onChange={(e) => handleKeywordChange(idx, e.target.value)}
-                      placeholder={`Açar söz ${idx + 1} (məs: Nyutonun II qanunu)`}
-                      className="flex-1 px-2.5 py-1 text-xs bg-white border border-slate-300 focus:border-indigo-600 rounded-lg font-semibold text-slate-800"
-                    />
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <input
+                        type="text"
+                        value={entry.keyword}
+                        onChange={(e) => handleUpdateKeywordEntry(idx, 'keyword', e.target.value)}
+                        className="w-full !bg-transparent !border-0 !p-0 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={entry.synonyms}
+                        onChange={(e) => handleUpdateKeywordEntry(idx, 'synonyms', e.target.value)}
+                        placeholder="+ Sinonim əlavə et (vergüllə)..."
+                        className="w-full !bg-transparent !border-0 !p-0 text-[11px] text-slate-500 dark:text-slate-400 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveKeywordEntry(idx)}
+                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0 transition-colors"
+                      title="Açar sözü sil"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-
-                  {/* Synonyms / Alternativlər */}
-                  <div className="flex items-center gap-1 pl-7 text-[10px] text-slate-500">
-                    <span className="shrink-0 font-medium">Sinonimlər:</span>
-                    <input
-                      type="text"
-                      value={synonyms[idx] || ''}
-                      onChange={(e) => handleSynonymChange(idx, e.target.value)}
-                      placeholder="Vergüllə ayırın: dinamikanın əsas tənliyi, F=ma"
-                      className="flex-1 px-2 py-0.5 text-[11px] bg-white border border-slate-200 focus:border-indigo-400 rounded text-slate-700"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Footer Actions */}

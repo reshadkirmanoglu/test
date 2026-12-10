@@ -16,8 +16,8 @@ export const ABOUT_GUIDE_TOPICS: GuideTopic[] = [
   {
     id: 'about-atroq',
     number: 1,
-    title: 'ATROQ Education haqqında',
-    summary: 'ATROQ Education təhsil prosesinin rəqəmsallaşdırılması, qiymətləndirmə sistemlərinin təkmilləşdirilməsi və süni intellekt texnologiyalarının tədrisdə tətbiqi üçün hazırlanmış platformadır.',
+    title: 'Bilora haqqında',
+    summary: 'Bilora təhsil prosesinin rəqəmsallaşdırılması, qiymətləndirmə sistemlərinin təkmilləşdirilməsi və süni intellekt texnologiyalarının tədrisdə tətbiqi üçün hazırlanmış platformadır.',
     purpose: 'Müəllimlərin test hazırlama, imtahanların təşkili, şagird nailiyyətlərinin qiymətləndirilməsi və nəticələrin təhlili proseslərini vahid məkanda toplamaq.',
     startGuide: 'Sistemə daxil olduqdan sonra sol yan menyudan istədiyiniz bölməni (İdarəetmə Paneli, Test Yarat, Sınaq İmtahanları, Şagirdlər və s.) seçərək işə başlaya bilərsiniz.',
     steps: [
@@ -335,7 +335,7 @@ export const ABOUT_GUIDE_TOPICS: GuideTopic[] = [
     number: 15,
     title: 'Müəllif haqqında',
     summary: 'Proqramın tərtibatçısı və müəllifi: Rüstəmli Rəşad Kirman oğlu.',
-    purpose: 'ATROQ Education layihəsinin müəllifi, məqsədi və birbaşa əlaqə vasitələri haqqında məlumat vermək.',
+    purpose: 'Bilora layihəsinin müəllifi, məqsədi və birbaşa əlaqə vasitələri haqqında məlumat vermək.',
     startGuide: 'Aşağıdakı "Müəllif Haqqında" kartında ətraflı məlumat və WhatsApp əlaqə düymələri yerləşir.',
     steps: [
       'Tərtibatçı və müəllif: Rüstəmli Rəşad Kirman oğlu.',

@@ -252,7 +252,7 @@ export const statisticalService = {
     const ws = XLSX.utils.json_to_sheet(sampleData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Statistika');
-    const fileName = `EDUNEX_Statistika_Sablon_${type === 'ali' ? 'Ali_Tehsil' : 'Orta_Mekteb'}.xlsx`;
+    const fileName = `BILORA_Statistika_Sablon_${type === 'ali' ? 'Ali_Tehsil' : 'Orta_Mekteb'}.xlsx`;
     XLSX.writeFile(wb, fileName);
   }
 };

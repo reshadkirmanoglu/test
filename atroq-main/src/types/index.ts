@@ -103,6 +103,7 @@ export interface Question {
   explanation?: string;
   image_url?: string;
   video_url?: string;
+  explanation_video_title?: string;
   graph_data?: GraphData | null;
   needs_visual?: boolean;
   visual_spec?: string;
@@ -138,6 +139,8 @@ export interface Test {
   test_mode: TestMode;
   status: TestStatus;
   test_type?: 'standard' | 'ai' | 'omr';
+  assessment_category?: 'imtahan' | 'sinaq' | 'test';
+  difficulty?: 'Asan' | 'Orta' | 'Çətin';
   is_listening?: boolean;
   audio_url?: string;
   audio_title?: string;
@@ -239,7 +242,7 @@ export interface StudentItem {
   grade?: number;
 }
 
-// ATROQ Education - UTİS Şagird Bazası İnterfeysləri (I - XI Siniflər)
+// Bilora - UTİS Şagird Bazası İnterfeysləri (I - XI Siniflər)
 export interface StudentDatabaseItem {
   id: string;
   teacher_id?: string;

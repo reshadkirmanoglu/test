@@ -17,6 +17,7 @@ import {
 import { User, Test, TestSession } from '../../types';
 import { api } from '../../lib/api';
 import { useThemeLanguage } from '../../context/ThemeLanguageContext';
+import { getPerformancePalette } from '../../lib/semanticColors';
 
 export interface CategoryDashboardProps {
   user: User;
@@ -345,11 +346,11 @@ export const ExamsDashboard: React.FC<CategoryDashboardProps> = ({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto w-full p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 select-none">
+    <div className="max-w-7xl mx-auto w-full p-4 sm:p-6 grid grid-cols-1 2xl:grid-cols-12 gap-5 select-none">
       {/* Left Column (8/12) */}
-      <div className="lg:col-span-8 flex flex-col gap-5 min-w-0">
+      <div className="2xl:col-span-8 flex flex-col gap-5 min-w-0">
         {/* 1. Sky-cyan Hero Banner */}
-        <section className="relative overflow-hidden rounded-[28px] p-6 sm:p-7 bg-gradient-to-br from-[#CBE5FF] via-[#E1F0FF] to-[#F0F7FF] dark:from-[#152D54] dark:via-[#122444] dark:to-[#101C36] border border-[#BBD9FA]/80 dark:border-sky-400/20">
+        <section className="hero-surface p-6 sm:p-7">
           <div className="relative z-10 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/85 text-[#1677FF] border border-[#CFE3FC] dark:bg-white/[0.08] dark:text-[#60A9FF] dark:border-sky-400/25">
@@ -403,7 +404,7 @@ export const ExamsDashboard: React.FC<CategoryDashboardProps> = ({
         </section>
 
         {/* 2. 3 Featured Sub-Category Launch Cards */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {launchCards.map((card) => {
             const Icon = card.icon;
             return (
@@ -421,7 +422,6 @@ export const ExamsDashboard: React.FC<CategoryDashboardProps> = ({
                 className="atroq-card atroq-card-hover rounded-[24px] overflow-hidden flex flex-col justify-between cursor-pointer group"
               >
                 <div>
-                  <div className={`h-1.5 w-full ${card.stripeClass}`} />
                   <div className="p-5 flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-2">
                       <div
@@ -585,68 +585,78 @@ export const ExamsDashboard: React.FC<CategoryDashboardProps> = ({
       </div>
 
       {/* Right Column (4/12) */}
-      <div className="lg:col-span-4 flex flex-col gap-5 min-w-0">
+      <div className="2xl:col-span-4 grid grid-cols-1 md:grid-cols-2 2xl:flex 2xl:flex-col gap-5 min-w-0 items-start">
         {/* 1. Yayımlanma Statusu Halqası Card */}
-        <section className="atroq-card rounded-[26px] p-5 flex flex-col gap-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">{copy.statusTitle}</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{copy.statusSub}</p>
-          </div>
-
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                <circle
-                  cx="50"
-                  cy="50"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="9"
-                  className="text-[#E9F3FF] dark:text-white/[0.08]"
-                />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r={ringRadius}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  className="text-[#1677FF] dark:text-[#60A9FF] transition-all duration-500"
-                />
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">
-                  {publishedRatio}%
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2 min-w-0 flex-1">
-              <div className="rounded-2xl px-3 py-2.5 bg-[#EBFBF0] dark:bg-emerald-500/12 flex flex-col gap-0.5 min-w-0">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 min-w-0">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{copy.publishedLabel}</span>
-                </span>
-                <span className="text-base font-extrabold leading-tight text-emerald-900 dark:text-emerald-200 tabular-nums whitespace-nowrap">
-                  {publishedTests.length} / {tests.length}
+        {(() => {
+          const pubPal = getPerformancePalette(publishedRatio);
+          return (
+            <section className={`rounded-[26px] border p-5 flex flex-col gap-4 shadow-xs ${pubPal.card}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">{copy.statusTitle}</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{copy.statusSub}</p>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${pubPal.badge}`}>
+                  {pubPal.label}
                 </span>
               </div>
 
-              <div className="rounded-2xl px-3 py-2.5 bg-[#E9F3FF] dark:bg-[#172847] flex flex-col gap-0.5 min-w-0">
-                <span className="text-[11px] font-semibold text-[#1677FF] dark:text-[#60A9FF] truncate">
-                  {copy.submissionsLabel}
-                </span>
-                <span className="text-base font-extrabold leading-tight text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
-                  {results.length}
-                </span>
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="9"
+                      className="text-slate-200/80 dark:text-white/[0.08]"
+                    />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={ringRadius}
+                      fill="none"
+                      stroke={pubPal.hex}
+                      strokeWidth="9"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringOffset}
+                      className="transition-[stroke-dashoffset,stroke] duration-500"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className={`text-base sm:text-lg font-extrabold tabular-nums ${pubPal.text}`}>
+                      {publishedRatio}%
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2 min-w-0 flex-1">
+                  <div className="rounded-2xl px-3 py-2.5 bg-emerald-50/90 dark:bg-emerald-500/15 border border-emerald-200/60 dark:border-emerald-500/25 flex flex-col gap-0.5 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 min-w-0">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{copy.publishedLabel}</span>
+                    </span>
+                    <span className="text-base font-extrabold leading-tight text-emerald-900 dark:text-emerald-200 tabular-nums whitespace-nowrap">
+                      {publishedTests.length} / {tests.length}
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl px-3 py-2.5 bg-amber-50/90 dark:bg-amber-500/15 border border-amber-200/60 dark:border-amber-500/25 flex flex-col gap-0.5 min-w-0">
+                    <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 truncate">
+                      {copy.submissionsLabel}
+                    </span>
+                    <span className="text-base font-extrabold leading-tight text-amber-900 dark:text-amber-200 tabular-nums whitespace-nowrap">
+                      {results.length}
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
+          );
+        })()}
 
         {/* 2. Asan Keçidlər (Quick Shortcuts Card) */}
         <section className="atroq-card rounded-[26px] p-5 flex flex-col gap-3.5">

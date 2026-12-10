@@ -430,15 +430,13 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto w-full p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 select-none">
+    <div className="max-w-7xl mx-auto w-full p-4 sm:p-6 grid grid-cols-1 2xl:grid-cols-12 gap-5 select-none">
       {/* ================================================================== */}
       {/* LEFT COLUMN (8 cols): Hero + 3 Launch Cards + Quick Links Strip    */}
       {/* ================================================================== */}
-      <div className="lg:col-span-8 flex flex-col gap-5 min-w-0">
+      <div className="2xl:col-span-8 flex flex-col gap-5 min-w-0">
         {/* 1. Lingora Sky-Blue Hero Banner */}
-        <section className="rounded-[28px] p-6 sm:p-7 relative overflow-hidden bg-gradient-to-br from-[#CBE5FF] via-[#E1F0FF] to-[#F0F7FF] dark:from-[#152D54] dark:via-[#122444] dark:to-[#101C36] border border-[#BBD9FA]/80 dark:border-sky-400/20 shadow-[0_14px_34px_-14px_rgba(22,119,255,0.22)]">
-          <div className="pointer-events-none absolute -right-10 -bottom-10 w-56 h-56 rounded-full bg-white/35 dark:bg-sky-400/10 blur-2xl" />
-          <div className="pointer-events-none absolute right-24 -top-10 w-36 h-36 rounded-full bg-[#1677FF]/10 blur-2xl" />
+        <section className="hero-surface p-6 sm:p-7">
 
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div className="min-w-0 flex-1">
@@ -459,7 +457,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectTab('create_test')}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1677FF] hover:bg-[#0D65E8] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#1677FF]/30 hover:-translate-y-0.5 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1677FF] hover:bg-[#0D65E8] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#1677FF]/30 hover:-translate-y-0.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
                 >
                   <span>{copy.primaryCta}</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
@@ -468,7 +466,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectTab('ai_test')}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/85 hover:bg-white dark:bg-white/10 dark:hover:bg-white/15 text-[#1677FF] dark:text-[#60A9FF] text-xs sm:text-sm font-bold border border-[#BBD9FA] dark:border-white/15 shadow-xs transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/85 hover:bg-white dark:bg-white/10 dark:hover:bg-white/15 text-[#1677FF] dark:text-[#60A9FF] text-xs sm:text-sm font-bold border border-[#BBD9FA] dark:border-white/15 shadow-xs transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>{copy.secondaryCta}</span>
@@ -478,7 +476,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
 
             {/* Right Floating Summary Pills */}
             <div className="hidden sm:flex flex-col gap-2.5 shrink-0">
-              <div className="px-4 py-3 rounded-2xl bg-white/85 dark:bg-[#192D52]/90 backdrop-blur-md border border-white/80 dark:border-white/10 shadow-sm flex items-center gap-3 min-w-[172px]">
+              <div className="px-4 py-3 rounded-2xl bg-white/85 dark:bg-white/5 backdrop-blur-xl border border-white dark:border-white/10 flex items-center gap-3 min-w-[172px]">
                 <div className="w-9 h-9 rounded-xl bg-[#1677FF] text-white flex items-center justify-center shrink-0">
                   <FileQuestion className="w-4.5 h-4.5" />
                 </div>
@@ -492,8 +490,8 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
                 </div>
               </div>
 
-              <div className="px-4 py-3 rounded-2xl bg-white/85 dark:bg-[#192D52]/90 backdrop-blur-md border border-white/80 dark:border-white/10 shadow-sm flex items-center gap-3 min-w-[172px]">
-                <div className="w-9 h-9 rounded-xl bg-[#7C5CFC] text-white flex items-center justify-center shrink-0">
+              <div className="px-4 py-3 rounded-2xl bg-white/85 dark:bg-white/5 backdrop-blur-xl border border-white dark:border-white/10 flex items-center gap-3 min-w-[172px]">
+                <div className="w-9 h-9 rounded-xl bg-[#3E7BFA] text-white flex items-center justify-center shrink-0">
                   <Database className="w-4.5 h-4.5" />
                 </div>
                 <div>
@@ -517,7 +515,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {launchModules.map((mod) => {
               const Icon = mod.icon;
               const meta = copy.launchCards[mod.id];
@@ -528,8 +526,6 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
                   onClick={() => onSelectTab(mod.id)}
                   className="group atroq-card atroq-card-hover rounded-[24px] overflow-hidden text-left flex flex-col justify-between cursor-pointer p-0"
                 >
-                  {/* Top 1-line Accent Stripe */}
-                  <div className={`h-1 w-full ${mod.stripe}`} />
 
                   <div className="p-5 flex-1 flex flex-col justify-between gap-4 w-full">
                     <div>
@@ -599,9 +595,9 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('question_bank')}
-              className="rounded-[20px] p-3.5 bg-[#F2EEFF] dark:bg-violet-500/12 border border-[#E3DBFF] dark:border-violet-400/20 flex items-center gap-3 text-left hover:-translate-y-0.5 transition-all cursor-pointer"
+              className="rounded-[20px] p-3.5 bg-[#F2EEFF] dark:bg-violet-500/12 border border-[#E3DBFF] dark:border-violet-400/20 flex items-center gap-3 text-left hover:-translate-y-0.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
             >
-              <div className="w-10 h-10 rounded-xl bg-[#7C5CFC] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#7C5CFC]/30">
+              <div className="w-10 h-10 rounded-xl bg-[#3E7BFA] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#7C5CFC]/30">
                 <Database className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -619,7 +615,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('visual_math')}
-              className="rounded-[20px] p-3.5 bg-[#EBFBF0] dark:bg-emerald-500/12 border border-[#D0F4DC] dark:border-emerald-400/20 flex items-center gap-3 text-left hover:-translate-y-0.5 transition-all cursor-pointer"
+              className="rounded-[20px] p-3.5 bg-[#EBFBF0] dark:bg-emerald-500/12 border border-[#D0F4DC] dark:border-emerald-400/20 flex items-center gap-3 text-left hover:-translate-y-0.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
             >
               <div className="w-10 h-10 rounded-xl bg-[#22B55A] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#22B55A]/30">
                 <Calculator className="w-4.5 h-4.5" />
@@ -639,7 +635,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('my_tests')}
-              className="rounded-[20px] p-3.5 bg-[#FFF0EC] dark:bg-rose-500/12 border border-[#FFE0D7] dark:border-rose-400/20 flex items-center gap-3 text-left hover:-translate-y-0.5 transition-all cursor-pointer"
+              className="rounded-[20px] p-3.5 bg-[#FFF0EC] dark:bg-rose-500/12 border border-[#FFE0D7] dark:border-rose-400/20 flex items-center gap-3 text-left hover:-translate-y-0.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
             >
               <div className="w-10 h-10 rounded-xl bg-[#F15B4C] text-white flex items-center justify-center shrink-0 shadow-sm shadow-[#F15B4C]/30">
                 <Layers className="w-4.5 h-4.5" />
@@ -664,7 +660,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
                   onOpenTest?.(stats.latestTest.id);
                 }
               }}
-              className={`rounded-[20px] p-3.5 bg-[#FFF6E5] dark:bg-amber-500/10 border border-[#FCE6BD] dark:border-amber-400/20 flex items-center gap-3 text-left transition-all ${
+              className={`rounded-[20px] p-3.5 bg-[#FFF6E5] dark:bg-amber-500/10 border border-[#FCE6BD] dark:border-amber-400/20 flex items-center gap-3 text-left transition-[transform,background-color,border-color,box-shadow,color] ${
                 stats.latestTest
                   ? 'hover:-translate-y-0.5 cursor-pointer'
                   : 'opacity-55 cursor-not-allowed'
@@ -690,7 +686,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
       {/* ================================================================== */}
       {/* RIGHT COLUMN (4 cols): Summary + Recent Tests + AI Promo Card      */}
       {/* ================================================================== */}
-      <div className="lg:col-span-4 flex flex-col gap-5 min-w-0">
+      <div className="2xl:col-span-4 grid grid-cols-1 md:grid-cols-2 2xl:flex 2xl:flex-col gap-5 min-w-0 items-start">
         {/* 1. Test Hazırlama Xülasəsi Card */}
         <section className="atroq-card rounded-[26px] p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
@@ -800,7 +796,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
                   </div>
                   <div className="h-2 w-full rounded-full bg-slate-500/10 dark:bg-white/10 overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${row.barColor} transition-all duration-500`}
+                      className={`h-full rounded-full ${row.barColor} transition-[transform,background-color,border-color,box-shadow,color] duration-500`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -841,7 +837,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
                 return (
                   <div
                     key={test.id}
-                    className="p-3 rounded-2xl bg-slate-500/[0.05] dark:bg-white/[0.04] hover:bg-[#E9F3FF]/70 dark:hover:bg-[#172847] border border-transparent hover:border-[#CFE3FC] dark:hover:border-sky-400/20 transition-all flex items-center justify-between gap-2.5"
+                    className="p-3 rounded-2xl bg-slate-500/[0.05] dark:bg-white/[0.04] hover:bg-[#E9F3FF]/70 dark:hover:bg-[#172847] border border-transparent hover:border-[#CFE3FC] dark:hover:border-sky-400/20 transition-[transform,background-color,border-color,box-shadow,color] flex items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-1">
@@ -909,7 +905,7 @@ export const TestEngineeringDashboard: React.FC<CategoryDashboardProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('ai_test')}
-              className="mt-1 inline-flex items-center justify-between w-full px-4 py-2.5 rounded-full bg-[#1677FF] hover:bg-[#0D65E8] text-white text-xs font-bold shadow-md shadow-[#1677FF]/25 transition-all cursor-pointer"
+              className="mt-1 inline-flex items-center justify-between w-full px-4 py-2.5 rounded-full bg-[#1677FF] hover:bg-[#0D65E8] text-white text-xs font-bold shadow-md shadow-[#1677FF]/25 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
             >
               <span>{copy.promoCta}</span>
               <ChevronRight className="w-4 h-4 shrink-0" />

@@ -21,7 +21,8 @@ import {
   Copy,
   Check,
   AlertCircle,
-  BarChart3
+  BarChart3,
+  Trash2,
 } from 'lucide-react';
 
 interface AdminPageProps {
@@ -31,7 +32,8 @@ interface AdminPageProps {
 }
 
 export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, onNavigateTab }) => {
-  const [activeTab, setActiveTab] = useState<'users' | 'pending' | 'payments' | 'sales' | 'codes' | 'stats' | 'audit'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'pending' | 'paid_tests' | 'payments' | 'sales' | 'codes' | 'stats' | 'audit'>('users');
+  const [paidRequests, setPaidRequests] = useState<any[]>([]);
 
   useEffect(() => {
     if (!externalTab) return;
@@ -82,13 +84,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
   const loadData = async () => {
     try {
       setLoading(true);
-      const [usersData, codesData, logsData, statsData, paymentsData, packagesData] = await Promise.all([
+      const [usersData, codesData, logsData, statsData, paymentsData, packagesData, paidData] = await Promise.all([
         api.getUsers().catch(() => []),
         api.getActivationCodes().catch(() => []),
         api.getAuditLogs().catch(() => []),
         api.getAdminStats().catch(() => null),
         api.getAdminPayments().catch(() => []),
-        api.getPackages().catch(() => [])
+        api.getPackages().catch(() => []),
+        api.getPaidRequests().catch(() => [])
       ]);
       setUsers(usersData || []);
       setCodes(codesData || []);
@@ -96,6 +99,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
       setStats(statsData || null);
       setPayments(paymentsData || []);
       setPackages(packagesData || []);
+      setPaidRequests(paidData || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -146,7 +150,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
     const ws = XLSX.utils.json_to_sheet(formatted);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Satışlar');
-    XLSX.writeFile(wb, `ATROQ_Satislar_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(wb, `BILORA_Satislar_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   const handleApproveTeacher = async (userId: string, action: 'approve' | 'reject' | 'deactivate') => {
@@ -155,6 +159,25 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
       loadData();
     } catch (err: any) {
       alert(err.message || 'Əməliyyat uğursuz oldu');
+    }
+  };
+
+  const handlePaidReview = async (testId: string, action: 'approve' | 'reject') => {
+    try {
+      await api.reviewPaidTest(testId, action);
+      setPaidRequests(await api.getPaidRequests());
+    } catch (err: any) {
+      alert(err.message || 'Əməliyyat uğursuz oldu');
+    }
+  };
+
+  const handleDeleteUser = async (u: User) => {
+    if (!window.confirm(`${u.full_name} hesabı silinsin? Bu əməliyyat geri qaytarılmır.`)) return;
+    try {
+      await api.deleteUser(u.id);
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Silinmədi');
     }
   };
 
@@ -253,6 +276,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
 
   const pendingTeachers = users.filter(u => u.status === 'pending');
   const pendingPayments = payments.filter(p => p.status === 'pending');
+  const pendingPaid = paidRequests.filter((r) => r.paid_review === 'pending').length;
 
   const filteredUsers = users.filter(u => {
     const matchesSearch =
@@ -267,92 +291,100 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto w-full flex flex-col gap-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+      <div className="flex flex-col gap-4 pb-2">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-gradient-to-tr from-cyan-600 via-sky-600 to-indigo-600 text-white rounded-2xl shadow-md shadow-cyan-600/20">
-            <Shield className="w-6 h-6 text-amber-400" />
+          <div className="w-12 h-12 grid place-items-center rounded-2xl bg-[#1677FF]/10 dark:bg-[#60A9FF]/15 text-[#1677FF] dark:text-[#60A9FF]">
+            <Shield className="w-6 h-6" strokeWidth={1.8} />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">ATROQ Education Administrator Paneli</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">Administrator paneli</h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              İstifadəçi idarəsi, müəllim təsdiqi, ödənişlər, PRO aktivasiya kodları və təhlükəsizlik audit jurnalı
+              İstifadəçilər, müəllim təsdiqi, ödənişli testlər, ödənişlər və audit jurnalı
             </p>
           </div>
         </div>
 
         {/* Tab switch */}
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300">
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              activeTab === 'users' ? 'bg-white dark:bg-[#111827] text-cyan-700 dark:text-cyan-400 shadow-xs' : 'hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            İstifadəçilər ({users.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('pending')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'pending' ? 'bg-white dark:bg-[#111827] text-amber-600 dark:text-amber-400 shadow-xs' : 'hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <span>Təsdiq Gözləyənlər</span>
-            {pendingTeachers.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-black">{pendingTeachers.length}</span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab('payments')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'payments' ? 'bg-white dark:bg-[#111827] text-cyan-700 dark:text-cyan-400 shadow-xs' : 'hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <span>Paket Ödənişləri</span>
-            {pendingPayments.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[10px] font-black">{pendingPayments.length}</span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab('sales')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              activeTab === 'sales' ? 'bg-white dark:bg-[#111827] text-amber-600 dark:text-amber-400 shadow-xs' : 'hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Ödənişlər və Satışlar
-          </button>
-          <button
-            onClick={() => setActiveTab('codes')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              activeTab === 'codes' ? 'bg-white dark:bg-[#111827] text-cyan-700 dark:text-cyan-400 shadow-xs' : 'hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Aktivasiya Kodları
-          </button>
-          <button
-            onClick={() => setActiveTab('stats')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              activeTab === 'stats' ? 'bg-white dark:bg-[#111827] text-cyan-700 dark:text-cyan-400 shadow-xs' : 'hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Statistika
-          </button>
-          <button
-            onClick={() => setActiveTab('audit')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-              activeTab === 'audit' ? 'bg-white dark:bg-[#111827] text-cyan-700 dark:text-cyan-400 shadow-xs' : 'hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            Audit Jurnalı
-          </button>
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-white dark:bg-[#111B2E] rounded-full border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] text-xs font-semibold text-slate-600 dark:text-slate-300" role="tablist">
+          {([
+            ['users', `İstifadəçilər (${users.length})`, 0],
+            ['pending', 'Təsdiq gözləyənlər', pendingTeachers.length],
+            ['paid_tests', 'Ödənişli testlər', pendingPaid],
+            ['payments', 'Paket ödənişləri', pendingPayments.length],
+            ['sales', 'Satışlar', 0],
+            ['codes', 'Aktivasiya kodları', 0],
+            ['stats', 'Statistika', 0],
+            ['audit', 'Audit jurnalı', 0],
+          ] as const).map(([key, label, badge]) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={activeTab === key}
+              onClick={() => setActiveTab(key)}
+              className={`h-8 px-3.5 rounded-full flex items-center gap-1.5 cursor-pointer transition-[background-color,color] active:scale-[.975] ${
+                activeTab === key ? 'bg-[#1677FF] text-white shadow-[0_6px_16px_-8px_rgba(22,119,255,0.8)]' : 'hover:bg-[#F3F7FD] dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <span>{label}</span>
+              {badge > 0 && (
+                <span className={`min-w-[18px] h-[18px] px-1 grid place-items-center rounded-full text-[10px] font-bold ${activeTab === key ? 'bg-white text-[#1677FF]' : 'bg-amber-500 text-white'}`}>{badge}</span>
+              )}
+            </button>
+          ))}
           <button
             onClick={() => onNavigateTab ? onNavigateTab('admin_statistical_upload') : null}
-            className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-100 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            className="h-8 px-3.5 rounded-full text-[#1677FF] dark:text-[#60A9FF] hover:bg-[#1677FF]/10 transition-[background-color] flex items-center gap-1.5 cursor-pointer"
           >
             <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-            <span>Statistik Excel İdxalı</span>
+            <span>Statistik Excel idxalı</span>
           </button>
         </div>
       </div>
+
+      {/* TAB: PAID TEST REQUESTS */}
+      {activeTab === 'paid_tests' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Müəllimlər testi ödənişli (5 AZN) etmək istəyəndə istək buraya düşür. Təsdiqləməyincə test pulsuz qalır və mağazada satılmır.
+          </p>
+          {paidRequests.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#E6EFFA] dark:border-[rgba(148,184,238,0.2)] bg-white dark:bg-[#111B2E] p-10 text-center text-sm text-slate-500">
+              Hələ ödənişli test istəyi yoxdur.
+            </div>
+          ) : (
+            paidRequests.map((r) => (
+              <div key={r.id} className="rounded-2xl border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] bg-white dark:bg-[#111B2E] p-4 flex flex-wrap items-center gap-4">
+                <div className="flex-1 min-w-[220px]">
+                  <div className="font-bold text-slate-900 dark:text-white">{r.title}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {r.teacher_name || 'Naməlum müəllim'} · {r.subject || 'Fənn yoxdur'} · {r.total_questions || 0} sual
+                  </div>
+                  {r.description && <div className="text-xs text-slate-600 dark:text-slate-300 mt-1.5">{r.description}</div>}
+                </div>
+                <span className={`px-2.5 h-6 grid place-items-center rounded-full text-[11px] font-bold ${
+                  r.paid_review === 'pending' ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+                  : r.paid_review === 'approved' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                }`}>
+                  {r.paid_review === 'pending' ? 'Gözləyir' : r.paid_review === 'approved' ? 'Satışda · 5 AZN' : 'Rədd edilib'}
+                </span>
+                <div className="flex gap-2">
+                  {r.paid_review !== 'approved' && (
+                    <button onClick={() => handlePaidReview(r.id, 'approve')} className="h-9 px-4 rounded-full bg-[#1677FF] hover:bg-[#0F66E6] text-white text-xs font-bold cursor-pointer active:scale-[.975] transition-[background-color,transform]">
+                      Təsdiqlə
+                    </button>
+                  )}
+                  {r.paid_review !== 'rejected' && (
+                    <button onClick={() => handlePaidReview(r.id, 'reject')} className="h-9 px-4 rounded-full border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.2)] text-slate-700 dark:text-slate-200 hover:bg-[#F3F7FD] dark:hover:bg-white/5 text-xs font-bold cursor-pointer active:scale-[.975] transition-[background-color,transform]">
+                      {r.paid_review === 'approved' ? 'Satışdan çıxar' : 'Rədd et'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
 
       {/* TAB: TEST SALES & PAYMENTS */}
       {activeTab === 'sales' && (
@@ -446,7 +478,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
                   ) : (
                     salesData.purchases.map((p: any) => (
                       <tr key={p.id}>
-                        <td className="py-3 px-4 font-mono text-[11px] text-indigo-600 dark:text-cyan-400 font-bold">{p.transaction_id}</td>
+                        <td className="py-3 px-4 font-mono text-[11px] text-indigo-600 dark:text-[#60A9FF] font-bold">{p.transaction_id}</td>
                         <td className="py-3 px-4">
                           <strong className="block">{p.student_name}</strong>
                           <span className="text-[10px] text-slate-400">{p.student_email}</span>
@@ -539,7 +571,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {(packages.length > 0 ? packages : PRO_PACKAGES.map(p => ({ id: `pkg-${p.months}`, name: p.label, duration_months: p.months, price_azn: p.price }))).map((pkg: any) => (
               <div key={pkg.id} className="atroq-card p-4 flex flex-col gap-1 border border-slate-200 dark:border-white/10">
-                <span className="text-[10px] font-bold uppercase text-cyan-600 dark:text-cyan-400">Premium Paket</span>
+                <span className="text-[10px] font-bold uppercase text-[#1677FF] dark:text-[#60A9FF]">Premium Paket</span>
                 <strong className="text-base text-slate-900 dark:text-white">{pkg.name}</strong>
                 <span className="text-xl font-black text-emerald-600">{pkg.price_azn} AZN</span>
                 <span className="text-[11px] text-slate-500">Müddət: {pkg.duration_months} ay • Limitsiz AI, PDF, OMR</span>
@@ -740,6 +772,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
                             >
                               <Power className="w-3.5 h-3.5" />
                             </button>
+                            {u.role !== 'admin' && (
+                              <button
+                                onClick={() => handleDeleteUser(u)}
+                                className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                                title="Hesabı sil"
+                                aria-label={`${u.full_name} hesabını sil`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -763,7 +805,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ currentUser, externalTab, 
 
             <button
               onClick={() => setShowGenModal(true)}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-sm flex items-center gap-1.5 transition-all"
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-sm flex items-center gap-1.5 transition-[background-color,color,border-color,box-shadow,transform]"
             >
               <Key className="w-4 h-4" />
               Yeni Kodlar Generasiya Et

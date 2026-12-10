@@ -1,5 +1,5 @@
 // src/components/MultiSubjectResultsTable.tsx
-// EDUNEX Çoxfənli Test Nəticələri Cədvəli və Vizual Faiz Qrafikləri (Tələb 4)
+// Bilora Çoxfənli Test Nəticələri Cədvəli və Vizual Faiz Qrafikləri (Tələb 4)
 import React from 'react';
 import { SubjectStats, MultiSubjectEvaluation } from '../lib/multiSubjectAnalytics';
 import {

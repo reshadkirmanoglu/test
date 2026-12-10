@@ -1,8 +1,9 @@
 // src/lib/pdfMaterialExtractor.ts
 // PDF dərs materialının səhifə-səhifə mətn çıxarışı və skan edilmiş səhifələr üçün OCR dəstəyi
 import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export interface PdfExtractedPage {
   id: string;
@@ -66,7 +67,7 @@ export async function extractPagesFromPdfFiles(
           if (ctx) {
             canvas.width = viewport.width;
             canvas.height = viewport.height;
-            await page.render({ canvasContext: ctx, viewport }).promise;
+            await page.render({ canvas, canvasContext: ctx, viewport }).promise;
             imageDataUrl = canvas.toDataURL('image/jpeg', 0.82);
           }
         } catch (renderErr) {

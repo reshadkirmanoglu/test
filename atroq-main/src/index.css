@@ -2,10 +2,21 @@
 
 @custom-variant dark (&:is(.dark, .dark *));
 
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 @layer base {
   html {
     font-size: 16px;
     -webkit-text-size-adjust: 100%;
+    caret-color: #1677FF;
+  }
+
+  html.dark {
+    caret-color: #60A9FF;
   }
 
   svg.lucide {
@@ -19,8 +30,25 @@
   }
 
   body {
-    @apply antialiased min-h-screen overflow-x-hidden selection:bg-sky-500/20 selection:text-sky-900;
+    @apply antialiased min-h-screen overflow-x-hidden selection:bg-sky-500/20 selection:text-sky-900 dark:selection:bg-sky-400/25 dark:selection:text-sky-100;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  button:not(:disabled):not(.omr-bubble-btn):not(.no-press):active {
+    transform: scale(0.975);
+  }
+
+  :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid rgba(22, 119, 255, 0.55);
+    outline-offset: 2px;
+  }
+
+  html.dark :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+    outline-color: rgba(96, 169, 255, 0.65);
   }
 
   html:not(.dark),
@@ -193,27 +221,6 @@
   .page-break {
     page-break-after: always;
     break-after: page;
-  }
-
-  /* Dərs İcmalı A4 çap görünüşü: qaranlıq rejimdə belə təmiz ağ səhifə, menyular tam gizli */
-  .lesson-plan-print-overlay {
-    position: static !important;
-    inset: auto !important;
-    overflow: visible !important;
-    background: #ffffff !important;
-    padding: 0 !important;
-  }
-
-  .lesson-plan-a4-sheet {
-    position: static !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #ffffff !important;
-    color: #0f172a !important;
-    box-shadow: none !important;
-    border: none !important;
   }
 }
 
@@ -566,7 +573,7 @@
 }
 
 /* ==============================================================
-   ATROQ EDUCATION / EDUNEX – PREMIUM EDTECH & SAAS DİZAYN SİSTEMİ
+   BILORA / EDUNEX – PREMIUM EDTECH & SAAS DİZAYN SİSTEMİ
    Təmiz Ağ (#ffffff), Dərin Göy (Navy Slate #0f172a) və
    Luminous Firuzəyi / Kian (#0891b2, #06b6d4) Ahəngi
    (Yalnız html:not(.dark) rejimində tətbiq olunur)
@@ -647,43 +654,35 @@ html:not(.dark) .text-slate-400 {
    İşıqlı rejimdə: Zərif açıq başlıq (#f8fafc), təmiz ağ sətirlər (#ffffff),
    oxunaqlı şriftlər və zərif hover effekti
    ============================================================== */
-html:not(.dark) table thead,
-html:not(.dark) table thead tr,
-html:not(.dark) table thead th {
-  background: rgba(234, 245, 252, 0.78) !important;
-  color: #173B5E !important;
-  font-weight: 700 !important;
-  border-bottom: 1.5px solid rgba(197, 229, 245, 0.9) !important;
-  text-transform: uppercase !important;
-  font-size: 0.75rem !important;
-  letter-spacing: 0.04em !important;
+html:not(.dark) table:not(.table-plain) thead,
+html:not(.dark) table:not(.table-plain) thead tr,
+html:not(.dark) table:not(.table-plain) thead th {
+  background: transparent !important;
+  color: #64748B !important;
+  font-weight: 600 !important;
+  border-bottom: 1px solid #E6EFFA !important;
+  text-transform: none !important;
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
 }
 
-html:not(.dark) table thead th * {
-  color: #173B5E !important;
+html:not(.dark) table:not(.table-plain) thead th input[type="checkbox"] {
+  accent-color: #1677FF !important;
 }
 
-html:not(.dark) table thead th input[type="checkbox"] {
-  accent-color: #0284c7 !important;
-}
-
-html:not(.dark) table tbody tr {
-  background: rgba(255, 255, 255, 0.52) !important;
-  color: #173B5E !important;
-  border-bottom: 1px solid rgba(197, 229, 245, 0.55) !important;
+html:not(.dark) table:not(.table-plain) tbody tr {
+  background: transparent !important;
+  color: #0F172A;
+  border-bottom: 1px solid #EEF3FA !important;
   transition: background-color 0.15s ease !important;
 }
 
-html:not(.dark) table tbody tr:nth-child(even) {
-  background: rgba(234, 245, 252, 0.45) !important;
+html:not(.dark) table:not(.table-plain) tbody tr:last-child {
+  border-bottom: 0 !important;
 }
 
-html:not(.dark) table tbody tr:hover {
-  background: rgba(197, 229, 245, 0.5) !important;
-}
-
-html:not(.dark) table tbody td {
-  color: #173B5E !important;
+html:not(.dark) table:not(.table-plain) tbody tr:hover {
+  background: #F7FAFE !important;
 }
 
 /* Düymələr İşıqlı rejimdə: Apple iOS #007AFF və Liquid Glass keçidləri */
@@ -834,39 +833,27 @@ html.dark .text-slate-400 {
 }
 
 /* Qaranlıq rejimdə cədvəllər: Müasir SaaS standartı */
-html.dark table thead,
-html.dark table thead tr,
-html.dark table thead th {
-  background-color: #0f172a !important;
-  color: #94a3b8 !important;
-  font-weight: 700 !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  text-transform: uppercase !important;
-  font-size: 0.75rem !important;
-  letter-spacing: 0.04em !important;
+html.dark table:not(.table-plain) thead,
+html.dark table:not(.table-plain) thead tr,
+html.dark table:not(.table-plain) thead th {
+  background: transparent !important;
+  color: #94A3B8 !important;
+  font-weight: 600 !important;
+  border-bottom: 1px solid rgba(148, 184, 238, 0.12) !important;
+  text-transform: none !important;
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
 }
 
-html.dark table thead th * {
-  color: #94a3b8 !important;
-}
-
-html.dark table tbody tr {
-  background-color: #111827 !important;
-  color: #f1f5f9 !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+html.dark table:not(.table-plain) tbody tr {
+  background: transparent !important;
+  color: #E2E8F0;
+  border-bottom: 1px solid rgba(148, 184, 238, 0.08) !important;
   transition: background-color 0.15s ease !important;
 }
 
-html.dark table tbody tr:nth-child(even) {
-  background-color: rgba(23, 31, 50, 0.6) !important;
-}
-
-html.dark table tbody tr:hover {
-  background-color: rgba(30, 41, 75, 0.8) !important;
-}
-
-html.dark table tbody td {
-  color: #cbd5e1 !important;
+html.dark table:not(.table-plain) tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03) !important;
 }
 
 /* Qaranlıq rejimdə forma elementləri (input, select, textarea) */
@@ -1184,7 +1171,7 @@ div.ML__menu {
 }
 
 /* ==============================================================
-   ATROQ EDUCATION / EDUNEX - MÜASİR EDTECH & SAAS DİZAYN SİSTEMİ
+   BILORA / EDUNEX - MÜASİR EDTECH & SAAS DİZAYN SİSTEMİ
    Ağ, Tünd Göy (Deep Navy) və Luminous Firuzəyi (Turquoise/Cyan) Ahəngi
    ============================================================== */
 
@@ -1201,7 +1188,7 @@ div.ML__menu {
 }
 
 /* ==============================================================
-   ATROQ Education / EDUNEXT — Financial Exchange Terminal (Birja) Design System
+   Bilora / EDUNEXT — Financial Exchange Terminal (Birja) Design System
    (TradingView / Binance Pro inspired: 1px hairline grids, #0B0E11 dark,
    #FFFFFF crisp panels, #2962FF / #0ECB81 / #F0B90B accents, tabular-nums)
    ============================================================== */
@@ -1240,7 +1227,7 @@ table th,
 @keyframes harmonyPageEnter {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -1248,85 +1235,157 @@ table th,
   }
 }
 
+@keyframes popoverEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-popover {
+  animation: popoverEnter 160ms var(--ease-out) both;
+}
+
+.animate-fadeIn {
+  animation: modalEnter 200ms var(--ease-out) both;
+}
+
 main > div {
-  animation: harmonyPageEnter 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: harmonyPageEnter 180ms var(--ease-out);
 }
 
 /* Vahid Lingora Frosted / Crisp Card Stilləri (.atroq-card, .atroq-card-hover) */
 .atroq-card {
   background: #FFFFFF;
-  border: 1px solid #E6EFFA;
-  border-radius: 22px;
-  box-shadow: 0 8px 28px -10px rgba(22, 82, 168, 0.09), 0 1px 2px rgba(15, 23, 42, 0.03);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  border: 1px solid #E8F1FC;
+  border-radius: 24px;
+  box-shadow: 0 10px 30px -14px rgba(22, 119, 255, 0.11), 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
 .dark .atroq-card {
-  background: #141F36;
+  background: #131E34;
   backdrop-filter: blur(18px);
   border: 1px solid rgba(148, 184, 238, 0.14);
-  border-radius: 22px;
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.45);
+  border-radius: 24px;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
 }
 
 .atroq-card-hover {
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
 .atroq-card-hover:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   border-color: rgba(22, 119, 255, 0.35) !important;
-  box-shadow: 0 14px 34px -10px rgba(22, 119, 255, 0.16) !important;
+  box-shadow: 0 16px 36px -12px rgba(22, 119, 255, 0.18) !important;
 }
 
 .dark .atroq-card-hover:hover {
-  transform: translateY(-1px);
-  border-color: rgba(26, 132, 255, 0.45) !important;
-  box-shadow: 0 10px 28px -8px rgba(26, 132, 255, 0.22) !important;
+  transform: translateY(-2px);
+  border-color: rgba(96, 169, 255, 0.42) !important;
+  box-shadow: 0 12px 30px -10px rgba(22, 119, 255, 0.24) !important;
 }
 
-/* Platform-wide Frosted Glass for Cards, Tables, Panels & Modals (Screen Only) */
+.lingora-tile-blue {
+  background: #EAF2FF;
+  border: 1px solid rgba(62, 123, 250, 0.16);
+}
+.dark .lingora-tile-blue {
+  background: rgba(62, 123, 250, 0.14);
+  border: 1px solid rgba(141, 182, 255, 0.24);
+}
+/* Lingora 4-Color Pastel Skill Tiles */
+.lingora-tile-violet {
+  background: #F1ECFF;
+  border: 1px solid rgba(139, 92, 246, 0.16);
+}
+.dark .lingora-tile-violet {
+  background: rgba(139, 92, 246, 0.14);
+  border: 1px solid rgba(167, 139, 250, 0.24);
+}
+.lingora-tile-coral {
+  background: #FFECEB;
+  border: 1px solid rgba(249, 100, 91, 0.16);
+}
+.dark .lingora-tile-coral {
+  background: rgba(249, 100, 91, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.24);
+}
+.lingora-tile-mint {
+  background: #E7FAEE;
+  border: 1px solid rgba(34, 197, 94, 0.18);
+}
+.dark .lingora-tile-mint {
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.24);
+}
+.lingora-tile-amber {
+  background: #FFF3E3;
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+.dark .lingora-tile-amber {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.24);
+}
+
+/* Platform-wide Lingora Surface System (Screen Only) */
 @media screen {
   html:not(.dark) aside {
     background: #FFFFFF !important;
-    border-color: #E6EFFA !important;
-    box-shadow: none !important;
+    border-color: #E8F1FC !important;
+    box-shadow: 2px 0 24px -14px rgba(22, 119, 255, 0.08) !important;
   }
 
   html:not(.dark) header {
-    background: rgba(246, 250, 255, 0.9) !important;
-    border-color: #E6EFFA !important;
+    background: rgba(244, 248, 254, 0.88) !important;
+    border-color: #E8F1FC !important;
     box-shadow: none !important;
   }
 
   html.dark aside,
   html.dark header {
-    background: #111B30 !important;
+    background: #101A2E !important;
     border-color: rgba(148, 184, 238, 0.12) !important;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+    box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35) !important;
   }
 
-  /* Dropdownlar və menyular (Birja Terminal) */
+  /* Dropdownlar və menyular — Lingora yumşaq yuvarlaq popover */
   html:not(.dark) header .absolute[class*="bg-white"],
   html:not(.dark) aside .absolute[class*="bg-white"] {
     background: #FFFFFF !important;
-    border: 1px solid #DDE3EC !important;
-    border-radius: 10px !important;
-    box-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.14) !important;
+    border: 1px solid #E4EEFB !important;
+    border-radius: 18px !important;
+    box-shadow: 0 16px 38px -12px rgba(22, 119, 255, 0.18), 0 2px 6px rgba(15, 23, 42, 0.04) !important;
   }
 
   html:not(.dark) main .bg-white.rounded-2xl,
   html:not(.dark) main .bg-white.rounded-3xl,
   html:not(.dark) main .bg-white.rounded-xl {
-    background: var(--glass-bg) !important;
-    border-color: var(--glass-border) !important;
-    box-shadow: var(--glass-shadow) !important;
+    background: #FFFFFF !important;
+    border-color: #E8F1FC !important;
+    box-shadow: 0 10px 30px -14px rgba(22, 119, 255, 0.10), 0 1px 2px rgba(15, 23, 42, 0.03) !important;
   }
 
   html:not(.dark) main .bg-slate-50.rounded-2xl,
   html:not(.dark) main .bg-slate-50.rounded-xl {
-    background: #F8FAFC !important;
-    border-color: #E2E8F0 !important;
+    background: #F4F8FE !important;
+    border-color: #E4EEFB !important;
   }
 
   html.dark main .dark\:bg-slate-900.rounded-2xl,
@@ -1334,65 +1393,67 @@ main > div {
   html.dark main .dark\:bg-slate-900\/80.rounded-2xl,
   html.dark main .dark\:bg-slate-900\/90.rounded-2xl,
   html.dark main .dark\:bg-\[\#111827\].rounded-2xl {
-    background: var(--glass-bg) !important;
-    border-color: var(--glass-border) !important;
-    box-shadow: var(--glass-shadow) !important;
+    background: #131E34 !important;
+    border-color: rgba(148, 184, 238, 0.14) !important;
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5) !important;
   }
 
-  /* Modals */
+  /* Modals — Lingora 28px yumşaq pəncərə */
   html:not(.dark) .fixed.inset-0 > .bg-white {
     background: #FFFFFF !important;
-    border: 1px solid #DDE3EC !important;
-    border-radius: 14px !important;
+    border: 1px solid #E4EEFB !important;
+    border-radius: 28px !important;
+    box-shadow: 0 28px 70px -20px rgba(22, 119, 255, 0.24) !important;
   }
 
   html.dark .fixed.inset-0 > .dark\:bg-slate-900 {
-    background: #14181F !important;
-    border: 1px solid #2B3139 !important;
-    border-radius: 14px !important;
+    background: #131E34 !important;
+    border: 1px solid rgba(148, 184, 238, 0.16) !important;
+    border-radius: 28px !important;
+    box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.65) !important;
   }
 
-  /* Birja Cədvəlləri (Exchange Orderbook / Market Grid) */
+  /* Lingora Cədvəlləri */
   table thead {
-    background: #F1F5F9 !important;
-    border-bottom: 1px solid #DDE3EC !important;
+    background: #F3F8FF !important;
+    border-bottom: 1px solid #E4EEFB !important;
   }
 
   .dark table thead {
-    background: #181A20 !important;
-    border-bottom: 1px solid #2B3139 !important;
+    background: #16223A !important;
+    border-bottom: 1px solid rgba(148, 184, 238, 0.14) !important;
   }
 
   table tbody tr:hover {
-    background: rgba(41, 98, 255, 0.045) !important;
+    background: rgba(22, 119, 255, 0.045) !important;
   }
 
   .dark table tbody tr:hover {
-    background: rgba(14, 203, 129, 0.06) !important;
+    background: rgba(96, 169, 255, 0.07) !important;
   }
 }
 
-/* Birja Primary Düymə (#2962FF Terminal Blue) */
+/* Lingora Primary Pill Düymə (#1677FF) */
 .atroq-btn-primary {
-  background: linear-gradient(180deg, #2962FF 0%, #1E53E5 100%) !important;
+  background: linear-gradient(180deg, #1E82FF 0%, #1677FF 100%) !important;
   color: #ffffff !important;
   font-weight: 700;
-  border-radius: 10px;
-  padding: 0.5rem 1.15rem;
+  border-radius: 9999px;
+  padding: 0.55rem 1.35rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  box-shadow: 0 2px 8px rgba(41, 98, 255, 0.25);
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  box-shadow: 0 6px 18px -6px rgba(22, 119, 255, 0.48);
+  transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background 160ms var(--ease-out);
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
   outline: none;
 }
 
 .atroq-btn-primary:hover {
-  background: linear-gradient(180deg, #1E53E5 0%, #1848CC 100%) !important;
-  box-shadow: 0 4px 14px rgba(41, 98, 255, 0.35);
+  background: linear-gradient(180deg, #1677FF 0%, #0D65E8 100%) !important;
+  box-shadow: 0 8px 22px -6px rgba(22, 119, 255, 0.58);
   transform: translateY(-1px);
 }
 
@@ -1402,10 +1463,10 @@ main > div {
 
 /* Secondary Düymə (Şəffaf ağ-mavi Liquid Glass) */
 .atroq-btn-secondary {
-  background: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(12px);
   color: #17324D;
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(203, 213, 225, 0.85);
   font-weight: 600;
   border-radius: 14px;
   padding: 0.5rem 1rem;
@@ -1413,14 +1474,24 @@ main > div {
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  transition: all 0.15s ease;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out);
   cursor: pointer;
+}
+
+.atroq-btn-secondary:hover {
+  background-color: #e2e8f0;
+  border-color: #94a3b8;
 }
 
 .dark .atroq-btn-secondary {
   background-color: #1e293b;
   color: #f8fafc;
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.dark .atroq-btn-secondary:hover {
+  background-color: #334155;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 /* Şablon düymələri (Buraxılış, I-IV Qrup) — İncə 1px çərçivə, aydın Hover & Aktiv */
@@ -1441,42 +1512,9 @@ button.atroq-preset-btn:hover:not(.is-active) {
 button.atroq-preset-btn.is-active {
   border-width: 1px !important;
   border-color: #60a5fa !important;
-  background: #007aff !important;
+  background: #1677FF !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.35) !important;
-}
-
-.atroq-btn-secondary:hover {
-  background-color: #e2e8f0;
-  border-color: #94a3b8;
-}
-
-.dark /* Şablon düymələri (Buraxılış, I-IV Qrup) — İncə 1px çərçivə, aydın Hover & Aktiv */
-button.atroq-preset-btn:hover:not(.is-active) {
-  border-width: 1px !important;
-  border-color: #38bdf8 !important;
-  background: #e0f2fe !important;
-  color: #0369a1 !important;
-}
-
-.dark button.atroq-preset-btn:hover:not(.is-active) {
-  border-width: 1px !important;
-  border-color: #38bdf8 !important;
-  background: rgba(56, 189, 248, 0.22) !important;
-  color: #e0f2fe !important;
-}
-
-button.atroq-preset-btn.is-active {
-  border-width: 1px !important;
-  border-color: #60a5fa !important;
-  background: #007aff !important;
-  color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.35) !important;
-}
-
-.atroq-btn-secondary:hover {
-  background-color: #334155;
-  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.35) !important;
 }
 
 /* Vahid İnput və Form Sahələri */
@@ -1488,7 +1526,7 @@ button.atroq-preset-btn.is-active {
   font-size: 0.875rem;
   color: #0f172a;
   outline: none;
-  transition: all 0.18s ease;
+  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms var(--ease-out);
   width: 100%;
 }
 
@@ -1556,7 +1594,7 @@ button.atroq-preset-btn.is-active {
   align-items: center;
   justify-content: space-between;
   gap: 0.85rem;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 }
 
 /* Glassmorphism Header */
@@ -1565,57 +1603,263 @@ button.atroq-preset-btn.is-active {
   -webkit-backdrop-filter: blur(12px);
 }
 
-/* HarmonyOS Frosted Glass Group & Center-Out Bottom Light Line */
-.harmony-glass-group {
-  border-width: 1px;
-  transition: background-color 0.3s ease, border-color 0.3s ease;
+/* ==============================================================
+   DARK MODE GLOBAL POLISH — Bütün səhifələr üçün vahid tünd rejim
+   ============================================================== */
+html.dark {
+  color-scheme: dark;
 }
 
-.harmony-glass-item {
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+html.dark .atroq-card {
+  background-color: #111b2e !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
+  box-shadow: 0 10px 28px -12px rgba(2, 6, 23, 0.65);
+}
+
+html.dark .atroq-stat-card {
+  background-color: #132038;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+html.dark .atroq-glass-header {
+  background-color: rgba(13, 21, 38, 0.86) !important;
+  border-color: rgba(148, 163, 184, 0.12) !important;
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html.dark textarea,
+html.dark select {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+html.dark select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+html.dark table:not(.table-plain) thead th {
+  color: #94a3b8;
+}
+
+html.dark table:not(.table-plain) tbody tr {
+  border-color: rgba(148, 163, 184, 0.1);
+}
+
+html.dark hr {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* ==============================================================
+   BILORA BRAND 2.0 — AI köməkçisinin palitrası
+   Mavi #1677FF + perivinkl #6F7DFF / lavanda #8B7CFF
+   Kətan: yumşaq lavanda və mavi parıltılar
+   ============================================================== */
+:root {
+  --brand-primary: #3E7BFA;      /* perivinkl — əsas vurğu */
+  --brand-primary-ink: #2F6BEA;  /* mətn/ikon üçün (AA kontrast) */
+  --brand-lavender: #6FA8FF;
+  --brand-rose: #EBA9C0;
+  --brand-sky: #9FD3F2;
+  --brand-grad: linear-gradient(135deg, #3E7BFA 0%, #6FA8FF 100%);
+  --brand-soft: linear-gradient(135deg, #EAF2FF 0%, #F1F6FF 100%);
+}
+
+html:not(.dark),
+html:not(.dark) body,
+html:not(.dark) #root {
+  background-color: #F2F3F8 !important;
+  background-image: none !important;
+}
+
+/* Kətan: sol yuxarıda çəhrayı, sağ yuxarıda səma parıltısı, aşağı neytral boz */
+html:not(.dark) .app-root-shell,
+html:not(.dark) div.app-root-shell {
+  background-color: #F2F3F8 !important;
+  background-image:
+    radial-gradient(55% 42% at 0% 0%, rgba(235, 169, 192, 0.34) 0%, transparent 62%),
+    radial-gradient(55% 45% at 100% 0%, rgba(159, 211, 242, 0.42) 0%, transparent 64%),
+    radial-gradient(40% 30% at 50% 0%, rgba(150, 190, 255, 0.16) 0%, transparent 70%),
+    linear-gradient(180deg, #F1F1F8 0%, #F3F4F9 50%, #F2F3F8 100%) !important;
+  background-attachment: fixed;
+}
+
+html.dark .app-root-shell {
+  background-color: #0E1020 !important;
+  background-image:
+    radial-gradient(55% 40% at 0% 0%, rgba(235, 169, 192, 0.10) 0%, transparent 60%),
+    radial-gradient(50% 40% at 100% 0%, rgba(159, 211, 242, 0.10) 0%, transparent 62%) !important;
+  background-attachment: fixed;
+}
+
+html:not(.dark) .app-main-container,
+html.dark .app-main-container {
+  background: transparent !important;
+}
+
+/* Əsas düymələr və vurğu blokları: perivinkl → lavanda */
+:is(button, a, span, div)[class~="bg-[#1677FF]"],
+:is(button, a, span, div)[class~="bg-[#155EEF]"],
+html:not(.dark) button.bg-blue-600,
+html:not(.dark) button.bg-indigo-600 {
+  background-image: var(--brand-grad) !important;
+  background-color: var(--brand-primary) !important;
+  border-color: transparent !important;
+}
+:is(button, a)[class~="bg-[#1677FF]"],
+:is(button, a)[class~="bg-[#155EEF]"] {
+  box-shadow: 0 10px 24px -14px rgba(62, 123, 250, 0.85) !important;
+}
+:is(button, a)[class~="bg-[#1677FF]"]:hover,
+:is(button, a)[class~="bg-[#155EEF]"]:hover,
+html:not(.dark) button.bg-blue-600:hover,
+html:not(.dark) button.bg-indigo-600:hover {
+  background-image: linear-gradient(135deg, #2F6BEA 0%, #5C98FF 100%) !important;
+}
+html.dark :is(button, a, span)[class~="dark:bg-[#60A9FF]"] {
+  background-image: linear-gradient(135deg, #6EA6FF 0%, #9CC3FF 100%) !important;
+  background-color: #6EA6FF !important;
+}
+
+/* Köhnə mavi vurğu mətnləri və sərhədləri yeni palitraya */
+html:not(.dark) [class~="text-[#1677FF]"],
+html:not(.dark) [class~="text-[#155EEF]"],
+html:not(.dark) [class~="text-[#1155B8]"],
+html:not(.dark) [class~="text-[#0D65E8]"],
+html:not(.dark) [class~="hover:text-[#1677FF]"]:hover {
+  color: var(--brand-primary-ink) !important;
+}
+html.dark [class~="dark:text-[#60A9FF]"],
+html.dark [class~="text-[#1677FF]"] {
+  color: #8DB6FF !important;
+}
+[class~="border-[#1677FF]"],
+[class~="hover:border-[#1677FF]"]:hover,
+[class~="focus:border-[#1677FF]"]:focus {
+  border-color: var(--brand-primary) !important;
+}
+html:not(.dark) [class~="bg-[#EAF3FF]"],
+html:not(.dark) [class~="bg-[#EEF5FF]"],
+html:not(.dark) [class~="bg-[#EAF2FE]"] {
+  background-color: #EAF2FF !important;
+}
+
+.brand-grad { background-image: var(--brand-grad); }
+.brand-soft { background-image: var(--brand-soft); }
+html.dark .brand-soft { background-image: linear-gradient(135deg, rgba(62,123,250,0.20) 0%, rgba(111,168,255,0.16) 100%); }
+
+/* Navbar: şəffaf, kətanla bütöv; Sidebar: üzən şüşə panel */
+html:not(.dark) header.app-navbar,
+html.dark header.app-navbar {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html:not(.dark) aside.app-sidebar {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border: 1px solid #FFFFFF !important;
+  box-shadow: 0 24px 48px -32px rgba(62, 123, 250, 0.45) !important;
+}
+html.dark aside.app-sidebar {
+  background: rgba(17, 27, 46, 0.92) !important;
+  border: 1px solid rgba(148, 184, 238, 0.14) !important;
+  box-shadow: 0 24px 48px -32px rgba(0, 0, 0, 0.7) !important;
+}
+html.dark div.app-root-shell {
+  background-color: #0E1020 !important;
+  background-image:
+    radial-gradient(55% 40% at 0% 0%, rgba(235, 169, 192, 0.10) 0%, transparent 60%),
+    radial-gradient(50% 40% at 100% 0%, rgba(159, 211, 242, 0.10) 0%, transparent 62%) !important;
+}
+
+/* Köhnə səhifələrdə BÖYÜK HƏRFLİ, geniş aralıqlı başlıqları sakitləşdir */
+main :is(h2, h3, h4, p, span, th, label)[class~="uppercase"]:is([class~="tracking-wider"], [class~="tracking-widest"], [class~="tracking-wide"]) {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+
+/* ==============================================================
+   ŞÜŞƏ KART — ana səhifə hero kartının stili, bütün bloklar üçün
+   ============================================================== */
+.glass-card,
+html:not(.dark) .atroq-card {
+  background-color: rgba(255, 255, 255, 0.72) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid #FFFFFF !important;
+  border-radius: 28px;
+  box-shadow: 0 24px 48px -32px rgba(62, 123, 250, 0.45), 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+html.dark .glass-card {
+  background-color: rgba(20, 26, 48, 0.86) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 24px 48px -32px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Hero səthi: şüşə + sol yuxarıda çəhrayı, sağ yuxarıda səma parıltısı */
+.hero-surface {
   position: relative;
-  transition: color 0.2s ease;
+  overflow: hidden;
+  border-radius: 28px;
+  background-color: rgba(255, 255, 255, 0.70) !important;
+  background-image:
+    radial-gradient(70% 90% at 0% 0%, rgba(235, 169, 192, 0.38) 0%, transparent 60%),
+    radial-gradient(70% 90% at 100% 0%, rgba(159, 211, 242, 0.45) 0%, transparent 62%) !important;
+  border: 1px solid #FFFFFF !important;
+  box-shadow: 0 24px 48px -32px rgba(62, 123, 250, 0.45) !important;
+}
+html.dark .hero-surface {
+  background-color: #141A30 !important;
+  background-image:
+    radial-gradient(70% 90% at 0% 0%, rgba(235, 169, 192, 0.14) 0%, transparent 60%),
+    radial-gradient(70% 90% at 100% 0%, rgba(159, 211, 242, 0.14) 0%, transparent 62%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
-.harmony-glass-item::after {
-  content: '';
-  position: absolute;
-  bottom: 1px;
-  left: 50%;
-  width: 72%;
-  height: 2px;
-  border-radius: 9999px;
-  transform: translateX(-50%) scaleX(0);
-  transform-origin: center;
-  opacity: 0;
-  background: linear-gradient(90deg, transparent, #0ea5e9, #06b6d4, transparent);
-  box-shadow: 0 0 8px rgba(6, 182, 212, 0.55);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
-  pointer-events: none;
+/* Navbar: şüşə, şəffaf zolaq — məzmun onun altından bulanıq görünərək keçir */
+header.app-navbar {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
 }
-
-.dark .harmony-glass-item::after {
-  background: linear-gradient(90deg, transparent, #38bdf8, #22d3ee, transparent);
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.75);
+html:not(.dark) header.app-navbar {
+  background: rgba(242, 243, 248, 0.42) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55) !important;
 }
-
-.harmony-glass-item:not(:disabled):hover::after {
-  transform: translateX(-50%) scaleX(1);
-  opacity: 0.9;
+html.dark header.app-navbar {
+  background: rgba(14, 16, 32, 0.45) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
 }
-
-.harmony-glass-item-active::after {
-  transform: translateX(-50%) scaleX(1);
-  opacity: 1;
-  box-shadow: 0 0 10px rgba(14, 165, 233, 0.7);
-}
-
-.dark .harmony-glass-item-active::after {
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.9);
-}
-
-/* Global crisp text & visual clarity */
-html, body {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+main.app-main-container {
+  padding-top: 76px;
 }

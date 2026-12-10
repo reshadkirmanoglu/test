@@ -3,6 +3,11 @@ import React, { useState, useEffect } from 'react';
 import { User, Test, TestStatus } from '../types';
 import { api } from '../lib/api';
 import {
+  ASSESSMENT_CATEGORY_TABS,
+  AssessmentCategory,
+  classifyAssessmentCategory,
+} from '../lib/testMarketplaceUtils';
+import {
   PlusCircle,
   Search,
   Filter,
@@ -145,6 +150,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
   const [actionSuccess, setActionSuccess] = useState<string>('');
   const [selectedTestIds, setSelectedTestIds] = useState<string[]>([]);
   const [testTypeTab, setTestTypeTab] = useState<'all' | 'interactive' | 'ai' | 'omr'>('all');
+  const [assessmentCategory, setAssessmentCategory] = useState<'all' | AssessmentCategory>('all');
   const [deleting, setDeleting] = useState<boolean>(false);
   const [visibleCount, setVisibleCount] = useState<number>(30);
 
@@ -276,6 +282,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
   };
 
   const filteredTests = tests.filter((t) => {
+    if (assessmentCategory !== 'all' && classifyAssessmentCategory(t) !== assessmentCategory) return false;
     if (testTypeTab === 'ai' && !isAiTest(t)) return false;
     if (testTypeTab === 'omr' && t.test_mode !== 'answered') return false;
     if (testTypeTab === 'interactive' && (isAiTest(t) || t.test_mode === 'answered')) return false;
@@ -367,7 +374,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
           <button
             type="button"
             onClick={() => setActivePortalTab('subjects')}
-            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${activePortalTab === 'subjects'
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${activePortalTab === 'subjects'
               ? 'bg-gradient-to-r from-cyan-600 to-sky-600 text-white shadow-md shadow-cyan-600/25'
               : 'text-slate-600 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400'
               }`}
@@ -379,7 +386,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
           <button
             type="button"
             onClick={() => setActivePortalTab('grades')}
-            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${activePortalTab === 'grades'
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${activePortalTab === 'grades'
               ? 'bg-gradient-to-r from-cyan-600 to-sky-600 text-white shadow-md shadow-cyan-600/25'
               : 'text-slate-600 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400'
               }`}
@@ -391,7 +398,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
           <button
             type="button"
             onClick={() => setActivePortalTab('models')}
-            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${
               activePortalTab === 'models'
                 ? 'bg-gradient-to-r from-cyan-600 to-sky-600 text-white shadow-md shadow-cyan-600/25'
                 : 'text-slate-600 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400'
@@ -410,7 +417,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
               setSelectedGrade('all');
               setSelectedModel('all');
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${activePortalTab === 'all' && activeStatus !== 'archived'
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${activePortalTab === 'all' && activeStatus !== 'archived'
               ? 'bg-gradient-to-r from-cyan-600 to-sky-600 text-white shadow-md shadow-cyan-600/25'
               : 'text-slate-600 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400'
               }`}
@@ -428,7 +435,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
               setSelectedGrade('all');
               setSelectedModel('all');
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${activePortalTab === 'all' && activeStatus === 'archived'
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${activePortalTab === 'all' && activeStatus === 'archived'
               ? 'bg-gradient-to-r from-cyan-600 to-sky-600 text-white shadow-md shadow-cyan-600/25'
               : 'text-slate-600 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400'
               }`}
@@ -457,7 +464,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
           <button
             type="button"
             onClick={() => setTestTypeFilter('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${testTypeFilter === 'all'
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${testTypeFilter === 'all'
               ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-xs'
               : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
@@ -467,7 +474,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
           <button
             type="button"
             onClick={() => setTestTypeFilter('ai')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${testTypeFilter === 'ai'
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${testTypeFilter === 'ai'
               ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-200 dark:shadow-none'
               : 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-slate-800'
               }`}
@@ -478,7 +485,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
           <button
             type="button"
             onClick={() => setTestTypeFilter('standard')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${testTypeFilter === 'standard'
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${testTypeFilter === 'standard'
               ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-200 dark:shadow-none'
               : 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-slate-800'
               }`}
@@ -489,7 +496,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
           <button
             type="button"
             onClick={() => setTestTypeFilter('omr')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${testTypeFilter === 'omr'
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${testTypeFilter === 'omr'
               ? 'bg-violet-600 text-white shadow-xs shadow-violet-200'
               : 'bg-white text-violet-700 border border-violet-200 hover:bg-violet-50'
               }`}
@@ -529,7 +536,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
                 <div
                   key={subj.id}
                   onClick={() => setSelectedSubject(isSelected ? 'all' : subj.label)}
-                  className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group ${isSelected
+                  className={`p-3.5 rounded-2xl border transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer flex flex-col justify-between group ${isSelected
                     ? 'bg-gradient-to-r from-cyan-600 to-sky-600 border-cyan-600 text-white shadow-md shadow-cyan-600/25'
                     : 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-cyan-400 dark:hover:border-cyan-500 hover:shadow-xs'
                     }`}
@@ -585,7 +592,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
                 <div
                   key={grade}
                   onClick={() => setSelectedGrade(isSelected ? 'all' : grade)}
-                  className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
+                  className={`p-3 rounded-2xl border transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer flex items-center justify-between ${isSelected
                     ? 'bg-gradient-to-r from-cyan-600 to-sky-600 border-cyan-600 text-white shadow-md shadow-cyan-600/25'
                     : 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-cyan-400 dark:hover:border-cyan-500 hover:shadow-xs'
                     }`}
@@ -633,7 +640,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
                 <div
                   key={model.id}
                   onClick={() => setSelectedModel(isSelected ? 'all' : model.id)}
-                  className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group ${
+                  className={`p-4 rounded-2xl border transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer flex flex-col justify-between group ${
                     isSelected
                       ? 'bg-gradient-to-r from-cyan-600 to-sky-600 border-cyan-600 text-white shadow-md shadow-cyan-600/25'
                       : 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-cyan-400 dark:hover:border-cyan-500 hover:shadow-xs'
@@ -680,33 +687,67 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
         </div>
       )}
 
+      {/* İmtahanlar | Sınaq İmtahanları | Testlər Ayrımı */}
+      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+        {ASSESSMENT_CATEGORY_TABS.map((tab) => {
+          const isSelected = assessmentCategory === tab.id;
+          const count =
+            tab.id === 'all'
+              ? tests.filter((t) => t.status !== 'archived').length
+              : tests.filter((t) => t.status !== 'archived' && classifyAssessmentCategory(t) === tab.id).length;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAssessmentCategory(tab.id)}
+              className={`h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                isSelected
+                  ? 'bg-[#155EEF] text-white border-[#155EEF]'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#155EEF]/40'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums ${
+                  isSelected
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Status Tabs and Bulk Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex items-center gap-1 overflow-x-auto p-1 bg-slate-100 dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold">
           <button
             onClick={() => setActiveStatus('all')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${activeStatus === 'all' ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white'
+            className={`px-3 py-1.5 rounded-lg transition-[transform,background-color,border-color,box-shadow,color] ${activeStatus === 'all' ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white'
               }`}
           >
             Aktiv Testlər
           </button>
           <button
             onClick={() => setActiveStatus('published')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${activeStatus === 'published' ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white'
+            className={`px-3 py-1.5 rounded-lg transition-[transform,background-color,border-color,box-shadow,color] ${activeStatus === 'published' ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white'
               }`}
           >
             Yayımlanmış
           </button>
           <button
             onClick={() => setActiveStatus('draft')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${activeStatus === 'draft' ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white'
+            className={`px-3 py-1.5 rounded-lg transition-[transform,background-color,border-color,box-shadow,color] ${activeStatus === 'draft' ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white'
               }`}
           >
             Qaralama
           </button>
           <button
             onClick={() => setActiveStatus('completed')}
-            className={`px-3 py-1.5 rounded-lg transition-all ${activeStatus === 'completed' ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white'
+            className={`px-3 py-1.5 rounded-lg transition-[transform,background-color,border-color,box-shadow,color] ${activeStatus === 'completed' ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-orange-600 dark:hover:text-white'
               }`}
           >
             Tamamlanmış
@@ -729,7 +770,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
               <button
                 onClick={handleBulkDelete}
                 disabled={deleting}
-                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{deleting ? 'Silinir...' : `Sil (${selectedTestIds.length})`}</span>
@@ -765,7 +806,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
             return (
               <div
                 key={test.id}
-                className={`bg-white dark:bg-[#111827] border rounded-xl p-2.5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between group ${isSelected
+                className={`bg-white dark:bg-[#111827] border rounded-xl p-2.5 shadow-2xs hover:shadow-xs transition-[transform,background-color,border-color,box-shadow,color] flex flex-col justify-between group ${isSelected
                   ? 'border-indigo-500 ring-1.5 ring-indigo-500/20 bg-indigo-50/20 dark:bg-indigo-950/30'
                   : 'border-slate-200/90 dark:border-white/10 hover:border-indigo-300 dark:hover:border-indigo-500/60'
                   }`}
@@ -891,7 +932,7 @@ export const MyTestsPage: React.FC<MyTestsPageProps> = ({
                         onEditTest(test.id);
                       }
                     }}
-                    className="w-full py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-[10px] rounded-md shadow-2xs flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-[0.99]"
+                    className="w-full py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-[10px] rounded-md shadow-2xs flex items-center justify-center gap-1 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer active:scale-[0.99]"
                     title="İmtahanı dərhal başlat"
                   >
                     <Play className="w-2.5 h-2.5 fill-white" />

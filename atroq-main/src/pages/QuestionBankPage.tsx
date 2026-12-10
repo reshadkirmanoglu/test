@@ -164,12 +164,12 @@ export const QuestionBankPage: React.FC<QuestionBankPageProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 rounded-2xl border border-cyan-200/60 dark:border-cyan-800">
-            <Database className="w-6 h-6" />
+          <div className="p-3 bg-[#EAF3FF] dark:bg-[#1677FF]/20 text-[#1677FF] dark:text-[#60A9FF] rounded-2xl border border-[#CFE3FC] dark:border-blue-500/30">
+            <Database className="size-6" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">İnteraktiv Sual Bankı</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white text-balance">İnteraktiv Sual Bankı</h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-pretty">
               Daimi sual kitabxanası: İstədiyiniz sayda sual yaradın, toplayın və bir kliklə İnteraktiv və ya OMR Testə göndərin
             </p>
           </div>
@@ -190,11 +190,11 @@ export const QuestionBankPage: React.FC<QuestionBankPageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN: Add New Question to Bank */}
         <div className="lg:col-span-5 atroq-card p-5 shadow-xs flex flex-col gap-4">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/10">
-            <h3 className="font-bold text-slate-800 dark:text-slate-100 text-xs uppercase tracking-wider flex items-center gap-1.5">
-              <Plus className="w-4 h-4 text-cyan-600 dark:text-cyan-400" /> Sual Bankına Yeni Sual Əlavə Et
+          <div className="flex items-center justify-between pb-2.5 border-b border-[#EEF4FC] dark:border-white/10">
+            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-xs flex items-center gap-1.5">
+              <Plus className="size-4 text-[#1677FF] dark:text-[#60A9FF]" /> Sual Bankına Yeni Sual Əlavə Et
             </h3>
-            <span className="text-[10px] font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/80 px-2 py-0.5 rounded-full border border-cyan-200/60 dark:border-cyan-800">
+            <span className="text-[10.5px] font-bold text-[#1677FF] dark:text-[#60A9FF] bg-[#EEF5FF] dark:bg-blue-950/80 px-2.5 py-0.5 rounded-full border border-[#DCEBFF] dark:border-blue-800">
               Kitabxana
             </span>
           </div>
@@ -420,7 +420,7 @@ export const QuestionBankPage: React.FC<QuestionBankPageProps> = ({
                 return (
                   <div
                     key={q.id}
-                    className={`p-3.5 rounded-xl border transition-all text-xs ${isSelected
+                    className={`p-3.5 rounded-xl border transition-[transform,background-color,border-color,box-shadow,color] text-xs ${isSelected
                         ? 'bg-indigo-50/30 border-indigo-300 shadow-2xs'
                         : 'bg-white border-slate-200 hover:border-slate-300'
                       }`}
@@ -508,7 +508,7 @@ export const QuestionBankPage: React.FC<QuestionBankPageProps> = ({
                   setShowSendModal(false);
                   onSendToTest('interactive', selectedIds);
                 }}
-                className="p-4 rounded-xl border-2 border-indigo-600 hover:bg-indigo-50 text-left transition-all group"
+                className="p-4 rounded-xl border-2 border-indigo-600 hover:bg-indigo-50 text-left transition-[transform,background-color,border-color,box-shadow,color] group"
               >
                 <div className="flex items-center justify-between mb-1">
                   <span className="font-bold text-sm text-indigo-950">İnteraktiv Testə Göndər</span>
@@ -526,7 +526,7 @@ export const QuestionBankPage: React.FC<QuestionBankPageProps> = ({
                   setShowSendModal(false);
                   onSendToTest('answered', selectedIds);
                 }}
-                className="p-4 rounded-xl border-2 border-amber-500 hover:bg-amber-50 text-left transition-all group"
+                className="p-4 rounded-xl border-2 border-amber-500 hover:bg-amber-50 text-left transition-[transform,background-color,border-color,box-shadow,color] group"
               >
                 <div className="flex items-center justify-between mb-1">
                   <span className="font-bold text-sm text-amber-950">OMR Testə Göndər</span>

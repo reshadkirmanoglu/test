@@ -157,7 +157,7 @@ export const AiProvidersManagerModal: React.FC<AiProvidersManagerModalProps> = (
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  EDUNEX AI Gateway — Mərkəzi Provayderlər
+                  Bilora AI Gateway — Mərkəzi Provayderlər
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
                   {configuredCount} / {providers.length || 4} Aktiv

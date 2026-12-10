@@ -1,5 +1,5 @@
 // server/routes/statisticsRoutes.js
-// EDUNEX Statistical Datasets, Excel Import, and District Comparison Router
+// Bilora Statistical Datasets, Excel Import, and District Comparison Router
 
 import express from 'express';
 import { db } from '../db.js';
@@ -597,7 +597,7 @@ statisticsRouter.get('/export-template', (req, res) => {
     XLSX.utils.book_append_sheet(wb, ws, 'Statistika');
 
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-    const filename = `EDUNEX_Statistika_Sablon_${type === 'ali' ? 'Ali_Tehsil' : 'Orta_Mekteb'}.xlsx`;
+    const filename = `BILORA_Statistika_Sablon_${type === 'ali' ? 'Ali_Tehsil' : 'Orta_Mekteb'}.xlsx`;
 
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

@@ -239,4 +239,18 @@ export interface MultiSubjectItemConfig {
   questionCount: number;
   topicsScope: 'all' | 'custom';
   selectedTopics: string[]; // Pure clean topic names
+  // Per-subject full AI Studio overrides (same capabilities as Bir fənn)
+  aiSourceMode?: 'arti' | 'dim' | 'hybrid';
+  closedCount?: number;
+  openCount?: number;
+  difficulty?: 'easy' | 'medium' | 'hard' | 'mixed';
+  includeExplanations?: boolean;
+  questionTypes?: string[];
+  visualMode?: 'standard' | 'mixed' | 'visual_heavy';
+  customPrompt?: string;
+  testFormat?: 'standard' | 'listening';
+  listeningLevel?: 'A1' | 'A2' | 'B1' | 'B2';
+  listeningSpeed?: number;
+  listeningMaxPlays?: number;
+  listeningVoiceGender?: 'female' | 'male';
 }

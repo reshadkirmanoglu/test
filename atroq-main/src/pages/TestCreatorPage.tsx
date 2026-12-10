@@ -12,7 +12,6 @@ import { ListeningAudioPlayer } from '../components/ListeningAudioPlayer';
 import { ReviewAllQuestionsModal } from '../components/ReviewAllQuestionsModal';
 import { MatchingStudentWidget } from '../components/MatchingStudentWidget';
 import { UiSelect } from '../components/ui/Select';
-import { OmrAnswerKeyCard } from '../components/ui/OmrAnswerKeyCard';
 import { api } from '../lib/api';
 import {
   Headphones,
@@ -267,10 +266,22 @@ export const TestCreatorPage: React.FC<TestCreatorPageProps> = ({
   };
 
   const handleAddSituationQuestion = () => {
-    setSituationStartNumber(questions.length + 1);
-    setSituationQuestionCount(3);
-    setSituationModalText('');
-    setShowSituationModal(true);
+    // Seçilmiş mövcud sualı birbaşa popup açmadan Situasiya tipinə çevir
+    const idx = Math.max(0, Math.min(questions.length - 1, activeQuestionIndex));
+    const current = questions[idx];
+    if (!current) return;
+    const updated: Question = {
+      ...current,
+      question_type: 'situation',
+      options: [],
+      points: current.points || 6,
+      situation_text: current.situation_text || '',
+      situation_keywords: current.situation_keywords || [],
+      situation_grading_mode: current.situation_grading_mode || 'keywords_10',
+    };
+    const nextList = [...questions];
+    nextList[idx] = updated;
+    setQuestions(nextList);
   };
 
   const handleConfirmAddSituation = () => {
@@ -675,6 +686,11 @@ export const TestCreatorPage: React.FC<TestCreatorPageProps> = ({
                 className="w-full h-9 px-3 text-xs bg-amber-50/50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-400"
               />
             </div>
+            {user.role !== 'admin' && (
+              <p className="text-[11px] leading-snug text-amber-700 dark:text-amber-300 sm:max-w-[220px]">
+                Ödənişli test admin təsdiqindən sonra satışa çıxır. Təsdiqə qədər test pulsuz qalır.
+              </p>
+            )}
             {user.role === 'admin' && (
               <button
                 type="button"
@@ -771,23 +787,20 @@ export const TestCreatorPage: React.FC<TestCreatorPageProps> = ({
             </label>
             <UiSelect
               size="sm"
-              value={user.role === 'admin' && isPaid ? 'paid' : testKind}
+              value={isPaid ? 'paid' : testKind}
               onChange={(val) => {
                 const typed = val as 'free' | 'bsq' | 'ksq' | 'paid';
                 setTestKind(typed);
-                if (user.role === 'admin') {
-                  setIsPaid(typed === 'paid');
-                } else {
-                  setIsPaid(false);
-                }
+                setIsPaid(typed === 'paid');
               }}
               options={[
                 { value: 'free', label: 'Sınaq testi (Pulsuz)' },
                 { value: 'bsq', label: 'BSQ' },
                 { value: 'ksq', label: 'KSQ' },
-                ...(user.role === 'admin'
-                  ? [{ value: 'paid', label: 'Ödənişli test – 5 AZN' }]
-                  : []),
+                {
+                  value: 'paid',
+                  label: user.role === 'admin' ? 'Ödənişli test – 5 AZN' : 'Ödənişli test – 5 AZN (admin təsdiqi ilə)',
+                },
               ]}
               title="Testin növü"
             />
@@ -838,7 +851,28 @@ export const TestCreatorPage: React.FC<TestCreatorPageProps> = ({
                     const isActive = idx === activeQuestionIndex;
                     const isSaved = savedQuestionIds.includes(q.id);
                     const isAudioQ = isListening && (audioSet.size > 0 ? audioSet.has(idx + 1) : Boolean(q.is_listening));
-                    const isSituationQ = Boolean((q as any).is_custom_situation);
+                    const isSituationQ = q.question_type === 'situation' || Boolean((q as any).is_custom_situation);
+                    const isMatchingQ = q.question_type === 'matching';
+                    const isOpenQ = q.question_type === 'open_ended' || q.question_type === 'numeric';
+
+                    const activeMapCls = isSituationQ
+                      ? 'bg-amber-500 text-white border-amber-500 shadow-xs shadow-amber-500/30'
+                      : isMatchingQ
+                        ? 'bg-violet-600 text-white border-violet-600 shadow-xs shadow-violet-500/30'
+                        : isOpenQ
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs shadow-emerald-500/30'
+                          : 'bg-[#1677FF] text-white border-[#1677FF] shadow-xs shadow-[#1677FF]/25';
+
+                    const idleMapCls = isAudioQ
+                      ? 'bg-[#EEF5FF] dark:bg-[#1677FF]/15 text-[#1677FF] dark:text-[#60A9FF] border-[#CFE3FF] dark:border-[#1677FF]/30'
+                      : isSituationQ
+                        ? 'bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
+                        : isMatchingQ
+                          ? 'bg-violet-50 dark:bg-violet-500/20 text-violet-800 dark:text-violet-300 border-violet-300 dark:border-violet-500/40'
+                          : isOpenQ
+                            ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40'
+                            : 'bg-[#EEF5FF] dark:bg-blue-500/15 text-[#155EEF] dark:text-sky-300 border-[#BFD9FF] dark:border-blue-500/35 hover:border-[#1677FF]';
+
                     return (
                       <button
                         key={q.id || idx}
@@ -849,18 +883,14 @@ export const TestCreatorPage: React.FC<TestCreatorPageProps> = ({
                             ? `Sual №${idx + 1} (Dinləmə / Audio)`
                             : isSituationQ
                               ? `Sual №${idx + 1} (Situasiya)`
-                              : `Sual №${idx + 1}`
+                              : isMatchingQ
+                                ? `Sual №${idx + 1} (Uyğunlaşdırma)`
+                                : isOpenQ
+                                  ? `Sual №${idx + 1} (Açıq)`
+                                  : `Sual №${idx + 1} (Qapalı)`
                         }
-                        className={`relative h-[28px] rounded-lg text-[11px] font-bold font-mono transition-all cursor-pointer border flex items-center justify-center ${
-                          isActive
-                            ? 'bg-[#1677FF] text-white border-[#1677FF] shadow-xs shadow-[#1677FF]/25'
-                            : isAudioQ
-                              ? 'bg-[#EEF5FF] dark:bg-[#1677FF]/15 text-[#1677FF] dark:text-[#60A9FF] border-[#CFE3FF] dark:border-[#1677FF]/30'
-                              : isSituationQ
-                                ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-300/80 dark:border-amber-500/30'
-                                : isSaved
-                                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300/80 dark:border-emerald-500/30'
-                                  : 'bg-[#F8FBFF] dark:bg-white/5 text-slate-700 dark:text-slate-300 border-[#DCE8F8] dark:border-white/10 hover:border-[#1677FF]/50'
+                        className={`relative h-[28px] rounded-lg text-[11px] font-bold font-mono transition-colors cursor-pointer border flex items-center justify-center ${
+                          isActive ? activeMapCls : idleMapCls
                         }`}
                       >
                         <span>{idx + 1}</span>
@@ -918,48 +948,6 @@ export const TestCreatorPage: React.FC<TestCreatorPageProps> = ({
           }}
         />
       )}
-
-      {/* CAVAB AÇARI VƏ 3 SÜTUNLU OMR KARTI */}
-      <OmrAnswerKeyCard
-        items={questions.map((q, idx) => ({
-          number: idx + 1,
-          correctAnswer: q.correct_answer || '',
-          isClosed: q.question_type !== 'open_ended' && q.question_type !== 'numeric' && q.question_type !== 'situation' && q.question_type !== 'matching',
-        }))}
-        onSelectAnswer={(qNum, letter) => {
-          const idx = qNum - 1;
-          setQuestions((prev) =>
-            prev.map((q, i) => {
-              if (i !== idx) return q;
-              const nextAns = q.correct_answer === letter ? '' : letter;
-              return {
-                ...q,
-                correct_answer: nextAns,
-                options: (q.options || []).map((o) => ({
-                  ...o,
-                  is_correct: o.id === nextAns,
-                })),
-              };
-            })
-          );
-        }}
-        onApplyBulkAnswers={(answerMap) => {
-          setQuestions((prev) =>
-            prev.map((q, i) => {
-              const ans = answerMap.get(i + 1);
-              if (!ans) return q;
-              return {
-                ...q,
-                correct_answer: ans,
-                options: (q.options || []).map((o) => ({
-                  ...o,
-                  is_correct: o.id.toUpperCase() === ans.toUpperCase(),
-                })),
-              };
-            })
-          );
-        }}
-      />
 
       {/* FULL WIDTH QUESTION EDITOR */}
       <div ref={editorContainerRef} className="w-full max-w-6xl mx-auto flex flex-col gap-4">

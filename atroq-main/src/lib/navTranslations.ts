@@ -14,11 +14,6 @@ export const TAB_TRANSLATIONS: Record<string, Record<SupportedLang, string>> = {
     en: 'Lesson',
     ru: 'Уроки'
   },
-  lesson_plans: {
-    az: 'Dərs İcmalı',
-    en: 'Lesson Plans',
-    ru: 'Планы уроков'
-  },
   student_home: {
     az: 'Ana Səhifə',
     en: 'Home',

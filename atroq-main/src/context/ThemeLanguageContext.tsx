@@ -1,5 +1,5 @@
 // src/context/ThemeLanguageContext.tsx
-// ATROQ Education - Theme (Light / Dark) & Multi-Language (AZ, EN, RU) Context
+// Bilora - Theme (Light / Dark) & Multi-Language (AZ, EN, RU) Context
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Language, Translations, TRANSLATIONS, getStoredLanguage, saveStoredLanguage } from '../lib/i18n';

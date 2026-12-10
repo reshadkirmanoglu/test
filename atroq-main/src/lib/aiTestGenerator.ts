@@ -1,5 +1,5 @@
 // src/lib/aiTestGenerator.ts
-// ATROQ Education Next-Gen AI Test Engine: All School Subjects, Deep Curriculum Coverage & Zero Duplication
+// Bilora Next-Gen AI Test Engine: All School Subjects, Deep Curriculum Coverage & Zero Duplication
 
 import { Question, ExamModel, QuestionOption } from '../types';
 import { generateStemQuestion } from './stemComputationalEngine';

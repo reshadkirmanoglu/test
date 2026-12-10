@@ -15,6 +15,7 @@ import {
 import { User, Test, ClassItem, StudentItem, TestSession } from '../../types';
 import { api } from '../../lib/api';
 import { useThemeLanguage } from '../../context/ThemeLanguageContext';
+import { getPerformancePalette } from '../../lib/semanticColors';
 
 export interface CategoryDashboardProps {
   user: User;
@@ -483,13 +484,11 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto w-full p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 select-none">
+    <div className="max-w-7xl mx-auto w-full p-4 sm:p-6 grid grid-cols-1 2xl:grid-cols-12 gap-5 select-none">
       {/* LEFT COLUMN */}
-      <div className="lg:col-span-8 flex flex-col gap-5 min-w-0">
+      <div className="2xl:col-span-8 flex flex-col gap-5 min-w-0">
         {/* 1. Soft-Mint / Sky Hero Banner */}
-        <section className="relative overflow-hidden rounded-[28px] p-6 sm:p-7 bg-gradient-to-br from-[#D6F5E3] via-[#E5F7FE] to-[#F0F7FF] dark:from-[#123035] dark:via-[#122640] dark:to-[#101C36] border border-[#BDEBD0]/80 dark:border-emerald-400/20 shadow-[0_12px_34px_-14px_rgba(16,185,129,0.18)]">
-          <div className="pointer-events-none absolute -right-12 -top-12 w-56 h-56 rounded-full bg-emerald-400/15 dark:bg-emerald-400/10 blur-2xl" />
-          <div className="pointer-events-none absolute right-16 -bottom-16 w-48 h-48 rounded-full bg-[#1677FF]/12 dark:bg-[#60A9FF]/10 blur-2xl" />
+        <section className="hero-surface p-6 sm:p-7">
 
           <div className="relative z-10 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -527,7 +526,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectTab('classes')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold bg-[#1677FF] hover:bg-[#0D65E8] text-white shadow-md shadow-[#1677FF]/25 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold bg-[#1677FF] hover:bg-[#0D65E8] text-white shadow-md shadow-[#1677FF]/25 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
               >
                 <span>{copy.primaryCta}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -536,7 +535,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectTab('results')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold bg-white/85 hover:bg-white dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-white border border-slate-300/50 dark:border-white/15 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold bg-white/85 hover:bg-white dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-white border border-slate-300/50 dark:border-white/15 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
               >
                 <BarChart3 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>{copy.secondaryCta}</span>
@@ -546,7 +545,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
         </section>
 
         {/* 2. 3 Featured Sub-Category Launch Cards */}
-        <section aria-label={copy.modulesHeading} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section aria-label={copy.modulesHeading} className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {launchCards.map((card) => {
             const Icon = card.icon;
             return (
@@ -556,10 +555,6 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
                 onClick={() => onSelectTab(card.id)}
                 className="atroq-card atroq-card-hover group relative text-left rounded-[24px] overflow-hidden flex flex-col justify-between p-0 cursor-pointer"
               >
-                {/* Top Accent Stripe */}
-                <div
-                  className={`h-1 w-full bg-gradient-to-r ${card.stripe} opacity-80 group-hover:opacity-100 transition-opacity`}
-                />
 
                 <div className="p-5 flex flex-col justify-between flex-1 gap-4 w-full">
                   <div className="flex flex-col gap-3.5">
@@ -600,7 +595,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
                   <div className="pt-3.5 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between w-full">
                     <span className={`text-xs font-bold ${card.ctaText}`}>{card.action}</span>
                     <span
-                      className={`w-8 h-8 rounded-full flex items-center justify-center bg-slate-500/[0.08] dark:bg-white/[0.07] ${card.ctaText} ${card.arrowHover} transition-all`}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center bg-slate-500/[0.08] dark:bg-white/[0.07] ${card.ctaText} ${card.arrowHover} transition-[transform,background-color,border-color,box-shadow,color]`}
                     >
                       <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                     </span>
@@ -657,7 +652,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
                     key={cls.id}
                     type="button"
                     onClick={() => onSelectTab('classes')}
-                    className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-500/[0.05] hover:bg-[#E9F3FF]/70 dark:bg-white/[0.04] dark:hover:bg-[#172847] border border-slate-200/70 dark:border-white/[0.08] hover:border-[#CFE3FC] dark:hover:border-[#60A9FF]/30 transition-all text-left cursor-pointer"
+                    className="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-500/[0.05] hover:bg-[#E9F3FF]/70 dark:bg-white/[0.04] dark:hover:bg-[#172847] border border-slate-200/70 dark:border-white/[0.08] hover:border-[#CFE3FC] dark:hover:border-[#60A9FF]/30 transition-[transform,background-color,border-color,box-shadow,color] text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
@@ -713,7 +708,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('cat_test_engineering')}
-            className="group flex items-center justify-between gap-3 p-4 rounded-[22px] bg-[#F2EEFF] dark:bg-violet-500/12 border border-violet-200/70 dark:border-violet-400/20 hover:border-violet-400/60 transition-all cursor-pointer"
+            className="group flex items-center justify-between gap-3 p-4 rounded-[22px] bg-[#F2EEFF] dark:bg-violet-500/12 border border-violet-200/70 dark:border-violet-400/20 hover:border-violet-400/60 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-xl bg-white/80 dark:bg-white/10 flex items-center justify-center text-violet-600 dark:text-violet-300 shrink-0">
@@ -729,7 +724,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('my_tests')}
-            className="group flex items-center justify-between gap-3 p-4 rounded-[22px] bg-[#EBFBF0] dark:bg-emerald-500/12 border border-emerald-200/70 dark:border-emerald-400/20 hover:border-emerald-400/60 transition-all cursor-pointer"
+            className="group flex items-center justify-between gap-3 p-4 rounded-[22px] bg-[#EBFBF0] dark:bg-emerald-500/12 border border-emerald-200/70 dark:border-emerald-400/20 hover:border-emerald-400/60 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-xl bg-white/80 dark:bg-white/10 flex items-center justify-center text-emerald-600 dark:text-emerald-300 shrink-0">
@@ -745,7 +740,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('settings')}
-            className="group flex items-center justify-between gap-3 p-4 rounded-[22px] bg-[#FFF6E5] dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-400/20 hover:border-amber-400/60 transition-all cursor-pointer"
+            className="group flex items-center justify-between gap-3 p-4 rounded-[22px] bg-[#FFF6E5] dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-400/20 hover:border-amber-400/60 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-xl bg-white/80 dark:bg-white/10 flex items-center justify-center text-amber-600 dark:text-amber-300 shrink-0">
@@ -761,113 +756,119 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
       </div>
 
       {/* RIGHT COLUMN */}
-      <div className="lg:col-span-4 flex flex-col gap-5 min-w-0">
+      <div className="2xl:col-span-4 grid grid-cols-1 md:grid-cols-2 2xl:flex 2xl:flex-col gap-5 min-w-0 items-start">
         {/* 1. Akademik Müvəffəqiyyət Halqası Card */}
-        <section className="atroq-card rounded-[26px] p-5 flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-extrabold text-slate-900 dark:text-white">
-                {copy.ringTitle}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {copy.ringSubtitle}
-              </p>
-            </div>
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E9F3FF] text-[#1677FF] border border-[#CFE3FC] dark:bg-[#172847] dark:text-[#60A9FF] dark:border-[#60A9FF]/25">
-              {copy.totalResultsLabel(metrics.resultsCount)}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-5 py-1">
-            <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
-              <svg className="w-28 h-28 -rotate-90" viewBox="0 0 112 112" aria-hidden="true">
-                <circle
-                  cx="56"
-                  cy="56"
-                  r={ringRadius}
-                  fill="none"
-                  strokeWidth="10"
-                  className="stroke-slate-500/15 dark:stroke-white/10"
-                />
-                <circle
-                  cx="56"
-                  cy="56"
-                  r={ringRadius}
-                  fill="none"
-                  strokeWidth="10"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  className="stroke-[#1677FF] dark:stroke-[#60A9FF] transition-all duration-700"
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-lg font-extrabold text-slate-900 dark:text-white leading-none">
-                  {metrics.avgScoreNum.toFixed(1)}%
-                </span>
-                <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 mt-1">
-                  {copy.avgLabel}
+        {(() => {
+          const ringPal = getPerformancePalette(metrics.avgScoreNum);
+          return (
+            <section className={`rounded-[26px] border p-5 flex flex-col gap-4 shadow-xs ${ringPal.card}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-[15px] font-extrabold text-slate-900 dark:text-white">
+                    {copy.ringTitle}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {copy.ringSubtitle}
+                  </p>
+                </div>
+                <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${ringPal.badge}`}>
+                  {copy.totalResultsLabel(metrics.resultsCount)}
                 </span>
               </div>
-            </div>
 
-            <div className="flex-1 flex flex-col gap-3 min-w-0">
-              {/* High >= 70% */}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
-                    {copy.distHigh}
-                  </span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                    {metrics.highCount}
-                  </span>
+              <div className="flex items-center gap-5 py-1">
+                <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+                  <svg className="w-28 h-28 -rotate-90" viewBox="0 0 112 112" aria-hidden="true">
+                    <circle
+                      cx="56"
+                      cy="56"
+                      r={ringRadius}
+                      fill="none"
+                      strokeWidth="10"
+                      className="stroke-slate-200/80 dark:stroke-white/10"
+                    />
+                    <circle
+                      cx="56"
+                      cy="56"
+                      r={ringRadius}
+                      fill="none"
+                      stroke={ringPal.hex}
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringOffset}
+                      className="transition-[transform,background-color,border-color,box-shadow,color] duration-700"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className={`text-lg font-extrabold leading-none tabular-nums ${ringPal.text}`}>
+                      {metrics.avgScoreNum.toFixed(1)}%
+                    </span>
+                    <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 mt-1">
+                      {ringPal.label}
+                    </span>
+                  </div>
                 </div>
-                <div className="h-2 w-full rounded-full bg-slate-500/10 dark:bg-white/[0.08] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                    style={{ width: `${metrics.resultsCount > 0 ? highPct : 0}%` }}
-                  />
+
+                <div className="flex-1 flex flex-col gap-3 min-w-0">
+                  {/* High >= 70% */}
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                        {copy.distHigh}
+                      </span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        {metrics.highCount}
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-emerald-500/10 dark:bg-white/[0.08] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-[transform,background-color,border-color,box-shadow,color] duration-500"
+                        style={{ width: `${metrics.resultsCount > 0 ? highPct : 0}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Mid 40-69% */}
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                        {copy.distMid}
+                      </span>
+                      <span className="font-bold text-amber-600 dark:text-amber-400">
+                        {metrics.midCount}
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-amber-500/10 dark:bg-white/[0.08] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 transition-[transform,background-color,border-color,box-shadow,color] duration-500"
+                        style={{ width: `${metrics.resultsCount > 0 ? midPct : 0}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Low < 40% */}
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                        {copy.distLow}
+                      </span>
+                      <span className="font-bold text-rose-600 dark:text-rose-400">
+                        {metrics.lowCount}
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-rose-500/10 dark:bg-white/[0.08] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-rose-500 to-red-500 transition-[transform,background-color,border-color,box-shadow,color] duration-500"
+                        style={{ width: `${metrics.resultsCount > 0 ? lowPct : 0}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              {/* Mid 40-69% */}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
-                    {copy.distMid}
-                  </span>
-                  <span className="font-bold text-amber-600 dark:text-amber-400">
-                    {metrics.midCount}
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-slate-500/10 dark:bg-white/[0.08] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-amber-500 transition-all duration-500"
-                    style={{ width: `${metrics.resultsCount > 0 ? midPct : 0}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Low < 40% */}
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
-                    {copy.distLow}
-                  </span>
-                  <span className="font-bold text-rose-600 dark:text-rose-400">
-                    {metrics.lowCount}
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-slate-500/10 dark:bg-white/[0.08] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-rose-500 transition-all duration-500"
-                    style={{ width: `${metrics.resultsCount > 0 ? lowPct : 0}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+            </section>
+          );
+        })()}
 
         {/* 2. Son / Ən Yaxşı Şagird Nəticələri (Leaderboard Card) */}
         <section className="atroq-card rounded-[26px] p-5 flex flex-col gap-4">
@@ -923,7 +924,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
                         ? onViewResults(session.test_id)
                         : onSelectTab('results')
                     }
-                    className="group flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-slate-500/[0.05] hover:bg-[#E9F3FF]/70 dark:bg-white/[0.04] dark:hover:bg-[#172847] border border-transparent hover:border-[#CFE3FC] dark:hover:border-[#60A9FF]/25 transition-all text-left cursor-pointer"
+                    className="group flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-slate-500/[0.05] hover:bg-[#E9F3FF]/70 dark:bg-white/[0.04] dark:hover:bg-[#172847] border border-transparent hover:border-[#CFE3FC] dark:hover:border-[#60A9FF]/25 transition-[transform,background-color,border-color,box-shadow,color] text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
@@ -949,12 +950,12 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
                         {session.score} {copy.pointsUnit}
                       </div>
-                      <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10.5px] font-bold border tabular-nums ${getPerformancePalette(Number(session.percentage || 0)).badge}`}>
                         {Math.round(session.percentage)}%
-                      </div>
+                      </span>
                     </div>
                   </button>
                 );
@@ -993,7 +994,7 @@ export const TeachingDashboard: React.FC<CategoryDashboardProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('statistics')}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold bg-[#1677FF] hover:bg-[#0D65E8] text-white shadow-sm shadow-[#1677FF]/20 transition-all cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold bg-[#1677FF] hover:bg-[#0D65E8] text-white shadow-sm shadow-[#1677FF]/20 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
           >
             <span>{copy.discoverCta}</span>
             <ArrowRight className="w-4 h-4" />

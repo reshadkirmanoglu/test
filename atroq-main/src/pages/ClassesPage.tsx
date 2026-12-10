@@ -213,9 +213,9 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({ user }) => {
   });
 
   const getGradeBadgeStyle = (pct: number) => {
-    if (pct >= 80) return 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
-    if (pct >= 50) return 'bg-sky-50 dark:bg-sky-950/50 text-[#155EEF] dark:text-blue-300 border-sky-200 dark:border-sky-800';
-    return 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+    if (pct >= 75) return 'bg-emerald-100/90 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30';
+    if (pct >= 50) return 'bg-amber-100/90 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30';
+    return 'bg-rose-100/90 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30';
   };
 
   return (

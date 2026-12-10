@@ -63,6 +63,8 @@ export interface AiGatewayGenerateResponse {
   attemptedProvidersCount: number;
 }
 
+import { aiAuthHeaders } from './aiAuthHeaders';
+
 const API_BASE = '/api/ai';
 
 /**
@@ -70,7 +72,7 @@ const API_BASE = '/api/ai';
  */
 export async function fetchAiProviders(): Promise<AiProviderInfo[]> {
   try {
-    const res = await fetch(`${API_BASE}/providers`);
+    const res = await fetch(`${API_BASE}/providers`, { headers: aiAuthHeaders(false) });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}: ${res.statusText}`);
     }
@@ -93,7 +95,7 @@ export async function testAiProvider(
   try {
     const res = await fetch(`${API_BASE}/test`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: aiAuthHeaders(),
       body: JSON.stringify({ provider, apiKey, model })
     });
 
@@ -133,7 +135,7 @@ export async function saveAiProviderKey(
   try {
     const res = await fetch(`${API_BASE}/save-key`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: aiAuthHeaders(),
       body: JSON.stringify({ provider, apiKey, defaultModel })
     });
 
@@ -155,7 +157,7 @@ export async function deleteAiProviderKey(provider: string): Promise<{ success: 
   try {
     const res = await fetch(`${API_BASE}/delete-key`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: aiAuthHeaders(),
       body: JSON.stringify({ provider })
     });
 
@@ -174,7 +176,7 @@ export async function executeAiGatewayGeneration(
 ): Promise<AiGatewayGenerateResponse> {
   const res = await fetch(`${API_BASE}/generate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: aiAuthHeaders(),
     body: JSON.stringify(request)
   });
 
@@ -196,7 +198,7 @@ export async function setAiProviderDefaultModel(
   try {
     const res = await fetch(`${API_BASE}/set-model`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: aiAuthHeaders(),
       body: JSON.stringify({ provider, model })
     });
     const data = await res.json();
@@ -223,7 +225,7 @@ export async function generateAiQuestionDiagram(params: {
   try {
     const res = await fetch(`${API_BASE}/generate-diagram`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: aiAuthHeaders(),
       body: JSON.stringify(params)
     });
     const data = await res.json();

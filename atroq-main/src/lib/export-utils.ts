@@ -1,5 +1,5 @@
 // src/lib/export-utils.ts
-// EDUNEX Çoxfənli və Ətraflı İmtahan Nəticələrinin Excel-ə İxracı (2 Vərəqli .xlsx)
+// Bilora Çoxfənli və Ətraflı İmtahan Nəticələrinin Excel-ə İxracı (2 Vərəqli .xlsx)
 import * as XLSX from 'xlsx';
 import { Test, TestSession, Question } from '../types';
 
@@ -43,7 +43,7 @@ export function formatDuration(seconds: number): string {
  */
 export function exportMultiSubjectResultsToExcel(
   detailedResults: StudentDetailedResult[],
-  testTitle: string = 'ATROQ_Imtahan_Netice'
+  testTitle: string = 'BILORA_Imtahan_Netice'
 ) {
   const workbook = XLSX.utils.book_new();
 
@@ -155,7 +155,7 @@ export function exportMultiSubjectResultsToExcel(
     XLSX.utils.book_append_sheet(workbook, worksheet2, 'Sual-Cavab Detalları');
   }
 
-  const cleanTitle = (testTitle || 'ATROQ_Imtahan_Netice').replace(/[^a-zA-Z0-9_ğüşıöçĞÜŞİÖÇ\-]/g, '_');
+  const cleanTitle = (testTitle || 'BILORA_Imtahan_Netice').replace(/[^a-zA-Z0-9_ğüşıöçĞÜŞİÖÇ\-]/g, '_');
   XLSX.writeFile(workbook, `${cleanTitle}_Fənlər_Üzrə_Nəticə.xlsx`);
 }
 

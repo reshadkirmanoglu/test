@@ -7,6 +7,7 @@ import { exportResultsToExcel, formatDuration } from '../lib/export-utils';
 import { MultiSubjectResultsTable } from '../components/MultiSubjectResultsTable';
 import { calculateMultiSubjectStats } from '../lib/multiSubjectAnalytics';
 import { MathRenderer } from '../components/MathRenderer';
+import { StudentAnalyticsDashboard } from '../components/StudentAnalyticsDashboard';
 import {
   FileSpreadsheet,
   Printer,
@@ -23,7 +24,9 @@ import {
   Award,
   Users,
   CheckCircle2,
-  XCircle
+  XCircle,
+  ChevronDown,
+  Clock
 } from 'lucide-react';
 
 interface ResultsPageProps {
@@ -63,6 +66,26 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ user, initialTestId })
   // Student Detailed Inspection Modal
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [sessionDetail, setSessionDetail] = useState<any | null>(null);
+
+  // Per-Student Personal Dashboard Modal (Teacher side)
+  const [selectedStudentProfile, setSelectedStudentProfile] = useState<{
+    name: string;
+    className?: string;
+    utisCode?: string;
+  } | null>(null);
+
+  const selectedStudentSessions = useMemo(() => {
+    if (!selectedStudentProfile) return [];
+    const targetName = selectedStudentProfile.name.trim().toLowerCase();
+    const targetUtis = (selectedStudentProfile.utisCode || '').trim().toLowerCase();
+    return results.filter((r) => {
+      if (targetUtis && String(r.utis_code || '').trim().toLowerCase() === targetUtis) {
+        return true;
+      }
+      const full = `${r.student_name || ''} ${r.student_surname || ''}`.trim().toLowerCase();
+      return full === targetName;
+    });
+  }, [selectedStudentProfile, results]);
   const [loadingDetail, setLoadingDetail] = useState<boolean>(false);
 
   // Exam-wide Analytics
@@ -74,8 +97,10 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ user, initialTestId })
     async function loadResults() {
       try {
         setLoading(true);
+        // Şagird üçün server öz nəticələrini qaytarır; müəllim üçün öz testlərinin nəticələri
         const data = await api.getResults({
-          teacher_id: user.id,
+          teacher_id: user.role === 'student' ? undefined : user.id,
+          mine: user.role === 'student',
           test_id: initialTestId || undefined
         });
         setResults(data || []);
@@ -293,302 +318,293 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ user, initialTestId })
     const selectedTitle =
       selectedTestFilter !== 'all'
         ? availableTests.find((t) => t.id === selectedTestFilter)?.title
-        : 'ATROQ_Elektron_Jurnal';
+        : 'BILORA_Elektron_Jurnal';
     exportResultsToExcel(filteredAndSortedResults, selectedTitle || 'Nəticələr');
   };
 
+  const CARD = 'bg-white dark:bg-[#111B2E] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.14)]';
+  const CTRL = 'h-10 rounded-full bg-[#F3F7FD] dark:bg-[#0D1526] border border-transparent focus:border-[#1677FF] focus:bg-white dark:focus:bg-[#0D1526] outline-none text-[13px] font-medium text-slate-700 dark:text-slate-200 transition-[border-color,background-color]';
+  const tone = (pct: number) =>
+    pct >= 80
+      ? { badge: 'bg-[#E8F8EE] text-[#16A34A] dark:bg-emerald-500/15 dark:text-emerald-300', bar: 'bg-[#22C55E]' }
+      : pct >= 50
+        ? { badge: 'bg-[#EAF3FF] text-[#1677FF] dark:bg-[#1677FF]/15 dark:text-[#60A9FF]', bar: 'bg-[#1677FF] dark:bg-[#60A9FF]' }
+        : pct >= 30
+          ? { badge: 'bg-[#FFF4E5] text-[#D97706] dark:bg-amber-500/15 dark:text-amber-300', bar: 'bg-[#F59E0B]' }
+          : { badge: 'bg-[#FFEDEE] text-[#E5484D] dark:bg-rose-500/15 dark:text-rose-300', bar: 'bg-[#F43F5E]' };
+  const AV_TONES = [
+    'bg-[#EAF3FF] text-[#1677FF] dark:bg-[#1677FF]/20 dark:text-[#60A9FF]',
+    'bg-[#F2EEFF] text-[#7C5CFC] dark:bg-violet-500/20 dark:text-violet-300',
+    'bg-[#E8F8EE] text-[#16A34A] dark:bg-emerald-500/20 dark:text-emerald-300',
+    'bg-[#FFF4E5] text-[#D97706] dark:bg-amber-500/20 dark:text-amber-300',
+    'bg-[#FFEDEE] text-[#E5484D] dark:bg-rose-500/20 dark:text-rose-300',
+  ];
+  const avTone = (k: string) => {
+    let h = 0;
+    for (const ch of k || '-') h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return AV_TONES[h % AV_TONES.length];
+  };
+  const SortBtn: React.FC<{ field: SortField; children: React.ReactNode; align?: string }> = ({ field, children, align = '' }) => (
+    <button
+      type="button"
+      onClick={() => toggleSort(field)}
+      className={`inline-flex items-center gap-1 hover:text-[#1677FF] cursor-pointer ${align} ${sortField === field ? 'text-[#1677FF] dark:text-[#60A9FF]' : ''}`}
+    >
+      {children}
+      <ArrowUpDown className="w-3 h-3 opacity-60" />
+    </button>
+  );
+  const avgPct = Number(overallMetrics.avgPercentage) || 0;
+
+  const STATS = [
+    { label: 'İştirakçı', value: overallMetrics.participantCount, icon: Users, chip: 'bg-[#EAF3FF] text-[#1677FF] dark:bg-[#1677FF]/15 dark:text-[#60A9FF]' },
+    { label: 'Düzgün', value: overallMetrics.totalCorrect, icon: CheckCircle2, chip: 'bg-[#E8F8EE] text-[#16A34A] dark:bg-emerald-500/15 dark:text-emerald-300' },
+    { label: 'Səhv', value: overallMetrics.totalIncorrect, icon: XCircle, chip: 'bg-[#FFEDEE] text-[#E5484D] dark:bg-rose-500/15 dark:text-rose-300' },
+    { label: 'Orta bal', value: overallMetrics.avgScore, icon: Award, chip: 'bg-[#FFF4E5] text-[#D97706] dark:bg-amber-500/15 dark:text-amber-300' },
+  ];
+
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto w-full flex flex-col gap-4">
-      {/* Header & Mode Switch */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-white/10">
-        <div>
-          <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-            Nəticələr və Elektron Jurnal
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Şagird nəticələri, ətraflı cavab təhlili və imtahan üzrə sinif statistikası
-          </p>
-        </div>
+      {/* Başlıq */}
+      <div className="no-print flex flex-wrap items-end justify-between gap-3">
+        <h1 className="sr-only">Nəticələr və jurnal</h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* View Switcher */}
-          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setViewMode('journal')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'journal'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-cyan-400 shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <BookOpenCheck className="w-3.5 h-3.5" />
-              <span>Jurnal Cədvəli</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('analytics')}
-              className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'analytics'
-                  ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-cyan-400 shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span>İmtahanın Ümumi Təhlili</span>
-            </button>
+          <div className={`${CARD} flex items-center p-1 rounded-full`} role="tablist">
+            {([
+              { id: 'journal', label: 'Jurnal', icon: BookOpenCheck },
+              { id: 'analytics', label: 'İmtahan təhlili', icon: BarChart3 },
+            ] as const).map((t) => {
+              const Icon = t.icon;
+              const on = viewMode === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setViewMode(t.id)}
+                  className={`h-8 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold cursor-pointer transition-[background-color,color] ${
+                    on ? 'bg-[#1677FF] text-white dark:bg-[#60A9FF] dark:text-[#0D1526]' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {t.label}
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={handleExportExcel}
-            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer"
+            className={`${CARD} h-10 px-4 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#22C55E]/50 active:scale-[.975] transition-[border-color,transform] cursor-pointer`}
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Excel (.xlsx)</span>
+            <FileSpreadsheet className="w-4 h-4 text-[#16A34A]" />
+            Excel
           </button>
-
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs rounded-xl shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer"
+            className={`${CARD} h-10 px-4 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:border-[#1677FF]/40 active:scale-[.975] transition-[border-color,transform] cursor-pointer`}
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Çap (A4)</span>
+            <Printer className="w-4 h-4 text-slate-500" />
+            Çap et
           </button>
         </div>
       </div>
 
-      {/* Compact 5 Stat Cards */}
-      <div className="no-print grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase block">İştirakçı</span>
-            <strong className="text-lg font-black text-slate-900 dark:text-white">{overallMetrics.participantCount}</strong>
+      {/* Göstəricilər (yalnız jurnal: bütün nəticələr üzrə) */}
+      {viewMode === 'journal' && (
+      <div className="no-print grid grid-cols-2 lg:grid-cols-5 gap-3">
+        {STATS.map((st) => {
+          const Icon = st.icon;
+          return (
+            <div key={st.label} className={`${CARD} rounded-[20px] p-4 flex items-center gap-3`}>
+              <span className={`w-10 h-10 rounded-2xl grid place-items-center shrink-0 ${st.chip}`}>
+                <Icon className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums leading-none">{st.value}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{st.label}</p>
+              </div>
+            </div>
+          );
+        })}
+        <div className={`${CARD} col-span-2 lg:col-span-1 rounded-[20px] p-4`}>
+          <div className="flex items-baseline justify-between">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Orta faiz</p>
+            <TrendingUp className="w-4 h-4 text-slate-400" />
           </div>
-          <Users className="w-4 h-4 text-slate-400" />
-        </div>
-
-        <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block">Ümumi Düzgün</span>
-            <strong className="text-lg font-black text-emerald-600 dark:text-emerald-400">{overallMetrics.totalCorrect}</strong>
+          <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white tabular-nums leading-none">{overallMetrics.avgPercentage}%</p>
+          <div className="mt-3 h-1.5 rounded-full bg-[#E6EFFA] dark:bg-white/10 overflow-hidden">
+            <div className={`h-full rounded-full ${tone(avgPct).bar}`} style={{ width: `${Math.min(100, Math.max(0, avgPct))}%` }} />
           </div>
-          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-        </div>
-
-        <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase block">Ümumi Səhv</span>
-            <strong className="text-lg font-black text-rose-600 dark:text-rose-400">{overallMetrics.totalIncorrect}</strong>
-          </div>
-          <XCircle className="w-4 h-4 text-rose-500" />
-        </div>
-
-        <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold text-sky-700 dark:text-sky-400 uppercase block">Orta Bal</span>
-            <strong className="text-lg font-black text-sky-700 dark:text-sky-300">{overallMetrics.avgScore}</strong>
-          </div>
-          <Award className="w-4 h-4 text-sky-500" />
-        </div>
-
-        <div className="col-span-2 sm:col-span-1 bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase block">Orta Faiz</span>
-            <strong className="text-lg font-black text-indigo-800 dark:text-indigo-200">{overallMetrics.avgPercentage}%</strong>
-          </div>
-          <TrendingUp className="w-4 h-4 text-indigo-500" />
         </div>
       </div>
+      )}
 
       {/* ============================================================== */}
       {/* VIEW 1: ELECTRONIC JOURNAL                                     */}
       {/* ============================================================== */}
       {viewMode === 'journal' && (
         <>
-          {/* Search & Multi-Filters Bar */}
-          <div className="no-print bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-2xl p-3 flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          {/* Axtarış və filtrlər */}
+          <div className={`no-print ${CARD} rounded-[20px] p-3 flex flex-wrap items-center gap-2`}>
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Ad, soyad və ya UTİS kodu ilə axtar..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                placeholder="Ad, soyad və ya UTİS kodu"
+                aria-label="Şagird axtar"
+                className={`${CTRL} w-full pl-10 pr-4 placeholder:text-slate-400`}
               />
             </div>
 
-            <select
-              value={selectedClassFilter}
-              onChange={(e) => setSelectedClassFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200"
-            >
-              <option value="all">Bütün Siniflər</option>
-              {availableClasses.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-
-            <select
-              value={selectedSubjectFilter}
-              onChange={(e) => setSelectedSubjectFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200"
-            >
-              <option value="all">Bütün Fənlər</option>
-              {availableSubjects.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-
-            <select
-              value={selectedTestFilter}
-              onChange={(e) => setSelectedTestFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200 max-w-[200px]"
-            >
-              <option value="all">Bütün İmtahanlar</option>
-              {availableTests.map((t) => (
-                <option key={t.id} value={t.id}>{t.title}</option>
-              ))}
-            </select>
-
-            <select
-              value={selectedTypeFilter}
-              onChange={(e) => setSelectedTypeFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200"
-            >
-              <option value="all">İmtahan Növü</option>
-              {availableTypes.map((tp) => (
-                <option key={tp} value={tp}>{tp}</option>
-              ))}
-            </select>
+            {([
+              { value: selectedClassFilter, set: setSelectedClassFilter, all: 'Bütün siniflər', opts: availableClasses.map((c) => ({ v: c, l: c })) },
+              { value: selectedSubjectFilter, set: setSelectedSubjectFilter, all: 'Bütün fənlər', opts: availableSubjects.map((x) => ({ v: x, l: x })) },
+              { value: selectedTestFilter, set: setSelectedTestFilter, all: 'Bütün imtahanlar', opts: availableTests.map((t) => ({ v: t.id, l: t.title })) },
+              { value: selectedTypeFilter, set: setSelectedTypeFilter, all: 'Növ', opts: availableTypes.map((x) => ({ v: x, l: x })) },
+            ]).map((f) => (
+              <div key={f.all} className="relative">
+                <select
+                  value={f.value}
+                  onChange={(e) => f.set(e.target.value)}
+                  aria-label={f.all}
+                  className={`${CTRL} appearance-none pl-4 pr-9 max-w-[200px] truncate cursor-pointer ${f.value !== 'all' ? 'bg-[#EAF3FF] text-[#1677FF] dark:bg-[#1677FF]/15 dark:text-[#60A9FF]' : ''}`}
+                >
+                  <option value="all">{f.all}</option>
+                  {f.opts.map((o) => (
+                    <option key={o.v} value={o.v}>{o.l}</option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              </div>
+            ))}
 
             <input
               type="date"
               value={selectedDateFilter}
               onChange={(e) => setSelectedDateFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200"
-              title="Tarix üzrə filtr"
+              className={`${CTRL} px-4`}
+              aria-label="Tarix üzrə filtr"
             />
 
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl flex items-center gap-1 cursor-pointer"
+                className="h-10 px-3.5 rounded-full text-[13px] font-semibold text-[#E5484D] hover:bg-[#FFEDEE] dark:hover:bg-rose-500/10 inline-flex items-center gap-1.5 cursor-pointer transition-[background-color]"
               >
-                <RotateCcw className="w-3 h-3" />
-                <span>Sıfırla</span>
+                <RotateCcw className="w-3.5 h-3.5" />
+                Sıfırla
               </button>
             )}
           </div>
 
-          {/* Printable Journal Table Area (A4 clean print when modal isn't open) */}
-          <div className={`${selectedSessionId ? '' : 'print-clean-area'} bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xs overflow-hidden`}>
-            {/* Print-only A4 Header */}
-            <div className="print-only p-4 border-b border-slate-300 mb-2">
-              <h2 className="text-base font-black text-slate-900">ATROQ Education — İmtahan Nəticələri Jurnalı</h2>
+          {/* Jurnal cədvəli */}
+          <div className={`${selectedSessionId ? '' : 'print-clean-area'} ${CARD} rounded-[24px] overflow-hidden`}>
+            <div className="print-only hidden print:block p-4 border-b border-slate-300 mb-2">
+              <h2 className="text-base font-black text-slate-900">Bilora — İmtahan Nəticələri Jurnalı</h2>
               <p className="text-xs text-slate-600 mt-0.5">
                 İştirakçı sayı: {overallMetrics.participantCount} | Orta bal: {overallMetrics.avgScore} | Orta faiz: {overallMetrics.avgPercentage}% | Tarix: {new Date().toLocaleDateString('az-AZ')}
               </p>
             </div>
 
+            <div className="no-print px-5 pt-4 pb-2 flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Jurnal</h2>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{filteredAndSortedResults.length} nəticə</span>
+            </div>
+
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px]">
+              <table className="table-plain w-full text-left text-[13px] border-collapse">
+                <thead className="text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)]">
                   <tr>
-                    <th className="py-2.5 px-3">№</th>
-                    <th className="py-2.5 px-3 cursor-pointer hover:text-indigo-600" onClick={() => toggleSort('student_name')}>
-                      <span className="inline-flex items-center gap-1">Ad <ArrowUpDown className="w-3 h-3" /></span>
-                    </th>
-                    <th className="py-2.5 px-3 cursor-pointer hover:text-indigo-600" onClick={() => toggleSort('student_surname')}>
-                      <span className="inline-flex items-center gap-1">Soyad <ArrowUpDown className="w-3 h-3" /></span>
-                    </th>
-                    <th className="py-2.5 px-3">UTİS kodu</th>
-                    <th className="py-2.5 px-3">İmtahanın adı</th>
-                    <th className="py-2.5 px-3">Sinif</th>
-                    <th className="py-2.5 px-3 text-center cursor-pointer hover:text-indigo-600" onClick={() => toggleSort('correct_count')}>
-                      <span className="inline-flex items-center gap-1">Düzgün <ArrowUpDown className="w-3 h-3" /></span>
-                    </th>
-                    <th className="py-2.5 px-3 text-center cursor-pointer hover:text-indigo-600" onClick={() => toggleSort('incorrect_count')}>
-                      <span className="inline-flex items-center gap-1">Səhv <ArrowUpDown className="w-3 h-3" /></span>
-                    </th>
-                    <th className="py-2.5 px-3 text-center cursor-pointer hover:text-indigo-600" onClick={() => toggleSort('score')}>
-                      <span className="inline-flex items-center gap-1">Ümumi bal <ArrowUpDown className="w-3 h-3" /></span>
-                    </th>
-                    <th className="py-2.5 px-3 text-center cursor-pointer hover:text-indigo-600" onClick={() => toggleSort('percentage')}>
-                      <span className="inline-flex items-center gap-1">Faiz <ArrowUpDown className="w-3 h-3" /></span>
-                    </th>
-                    <th className="py-2.5 px-3 cursor-pointer hover:text-indigo-600" onClick={() => toggleSort('duration_seconds')}>
-                      <span className="inline-flex items-center gap-1">Müddət <ArrowUpDown className="w-3 h-3" /></span>
-                    </th>
-                    <th className="no-print py-2.5 px-3 text-right">Əməliyyat</th>
+                    <th className="py-3 pl-5 pr-2 w-10">№</th>
+                    <th className="py-3 px-3"><SortBtn field="student_name">Şagird</SortBtn></th>
+                    <th className="py-3 px-3">İmtahan</th>
+                    <th className="py-3 px-3 text-center"><SortBtn field="correct_count">D / S</SortBtn></th>
+                    <th className="py-3 px-3 text-center"><SortBtn field="score">Bal</SortBtn></th>
+                    <th className="py-3 px-3"><SortBtn field="percentage">Faiz</SortBtn></th>
+                    <th className="py-3 px-3"><SortBtn field="duration_seconds">Müddət</SortBtn></th>
+                    <th className="no-print py-3 pl-3 pr-5 text-right"><span className="sr-only">Əməliyyat</span></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={12} className="py-10 text-center text-slate-400">Yüklənir...</td>
+                      <td colSpan={8} className="py-12 text-center text-slate-400">Yüklənir…</td>
                     </tr>
                   ) : paginatedResults.length === 0 ? (
                     <tr>
-                      <td colSpan={12} className="py-10 text-center text-slate-400">Seçilmiş filtrlərə uyğun nəticə tapılmadı.</td>
+                      <td colSpan={8} className="py-12 text-center">
+                        <Search className="w-6 h-6 mx-auto text-slate-300" />
+                        <p className="mt-2 text-sm text-slate-500">Seçilmiş filtrlərə uyğun nəticə tapılmadı.</p>
+                        {hasActiveFilters && (
+                          <button type="button" onClick={resetFilters} className="mt-2 text-sm font-semibold text-[#1677FF] cursor-pointer">Filtrləri sıfırla</button>
+                        )}
+                      </td>
                     </tr>
                   ) : (
                     paginatedResults.map((r, idx) => {
                       const rowNum = (currentPage - 1) * pageSize + idx + 1;
+                      const pct = Number(r.percentage || 0);
+                      const t = tone(pct);
+                      const fullName = `${r.student_name || ''} ${r.student_surname || ''}`.trim() || 'Şagird';
+                      const initials = `${(r.student_name || '?')[0] || ''}${(r.student_surname || '')[0] || ''}`.toUpperCase();
                       return (
-                        <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-3 px-3 font-medium text-slate-400 tabular-nums">{rowNum}</td>
+                        <tr key={r.id} className="border-b last:border-b-0 border-[#EEF3FA] dark:border-[rgba(148,184,238,0.08)] hover:bg-[#F7FAFE] dark:hover:bg-white/[0.03] transition-[background-color]">
+                          <td className="py-3 pl-5 pr-2 text-slate-400 tabular-nums">{rowNum}</td>
                           <td className="py-3 px-3">
-                            <div className="flex items-center gap-2">
-                              <img
-                                src={getDefaultAvatarForRole('student')}
-                                alt={r.student_name || 'Şagird'}
-                                className="w-7 h-7 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                              />
-                              <span className="font-semibold text-slate-900 dark:text-white">{r.student_name || '—'}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedStudentProfile({
+                                  name: fullName,
+                                  className: r.class_name,
+                                  utisCode: r.utis_code,
+                                })
+                              }
+                              className="flex items-center gap-3 text-left group cursor-pointer"
+                              title="Şagirdin şəxsi analitikası"
+                            >
+                              <span className={`w-9 h-9 rounded-full grid place-items-center text-xs font-extrabold shrink-0 ${avTone(fullName)}`}>{initials}</span>
+                              <span className="min-w-0">
+                                <span className="block font-semibold text-slate-900 dark:text-white group-hover:text-[#1677FF] dark:group-hover:text-[#60A9FF] truncate max-w-[180px]">{fullName}</span>
+                                <span className="block text-xs text-slate-400 font-mono tabular-nums">{r.utis_code || '—'}</span>
+                              </span>
+                            </button>
+                          </td>
+                          <td className="py-3 px-3">
+                            <span className="block font-medium text-slate-800 dark:text-slate-200 max-w-[220px] truncate" title={r.test_title}>{r.test_title || 'Sınaq'}</span>
+                            <span className="block text-xs text-slate-400">{r.class_name || '—'}</span>
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="flex items-center justify-center gap-1.5 tabular-nums text-xs font-bold">
+                              <span className="h-6 min-w-6 px-1.5 rounded-full bg-[#E8F8EE] text-[#16A34A] dark:bg-emerald-500/15 dark:text-emerald-300 grid place-items-center" title="Düzgün">{r.correct_count}</span>
+                              <span className="h-6 min-w-6 px-1.5 rounded-full bg-[#FFEDEE] text-[#E5484D] dark:bg-rose-500/15 dark:text-rose-300 grid place-items-center" title="Səhv">{r.incorrect_count}</span>
                             </div>
                           </td>
-                          <td className="py-3 px-3 font-medium text-slate-800 dark:text-slate-200">{r.student_surname || '—'}</td>
-                          <td className="py-3 px-3 font-mono text-[#155EEF] dark:text-blue-400 font-medium">{r.utis_code || '—'}</td>
+                          <td className="py-3 px-3 text-center font-bold text-slate-900 dark:text-white tabular-nums">{r.score}</td>
                           <td className="py-3 px-3">
-                            <span className="font-medium text-slate-800 dark:text-slate-200 block max-w-[200px] truncate">{r.test_title || 'Sınaq'}</span>
-                          </td>
-                          <td className="py-3 px-3 text-slate-600 dark:text-slate-400">{r.class_name || '—'}</td>
-                          <td className="py-3 px-3 text-center font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{r.correct_count}</td>
-                          <td className="py-3 px-3 text-center font-semibold text-rose-600 dark:text-rose-400 tabular-nums">{r.incorrect_count}</td>
-                          <td className="py-3 px-3 text-center font-semibold text-slate-900 dark:text-white tabular-nums">{r.score}</td>
-                          <td className="py-3 px-3">
-                            <div className="flex items-center justify-center gap-2">
-                              <span className={`inline-block px-2 py-0.5 rounded-md font-semibold text-[11px] tabular-nums border ${
-                                r.percentage >= 80
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                                  : r.percentage >= 50
-                                    ? 'bg-sky-50 text-[#155EEF] border-sky-200 dark:bg-sky-950/60 dark:text-blue-300 dark:border-sky-800'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                              }`}>
-                                {r.percentage}%
-                              </span>
-                              <div className="w-14 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden hidden md:block">
-                                <div
-                                  className={`h-full rounded-full ${
-                                    r.percentage >= 80 ? 'bg-emerald-500' : r.percentage >= 50 ? 'bg-[#155EEF]' : 'bg-rose-500'
-                                  }`}
-                                  style={{ width: `${Math.min(100, Math.max(0, Number(r.percentage || 0)))}%` }}
-                                />
+                            <div className="flex items-center gap-2.5 min-w-[130px]">
+                              <span className={`h-6 px-2 rounded-full text-xs font-bold tabular-nums inline-flex items-center ${t.badge}`}>{r.percentage}%</span>
+                              <div className="flex-1 h-1.5 rounded-full bg-[#E6EFFA] dark:bg-white/10 overflow-hidden hidden md:block">
+                                <div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-3 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
-                            {formatDuration(r.duration_seconds)}
+                          <td className="py-3 px-3 text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-slate-300" />{formatDuration(r.duration_seconds)}</span>
                           </td>
-                          <td className="no-print py-3 px-3 text-right">
+                          <td className="no-print py-3 pl-3 pr-5 text-right">
                             <button
                               type="button"
                               onClick={() => handleOpenDetail(r.id)}
-                              className="h-7 px-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-[#EEF5FF] dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-[#155EEF] font-medium rounded-lg text-[11px] transition-colors cursor-pointer"
+                              className="h-8 px-3.5 rounded-full bg-[#EAF3FF] dark:bg-[#1677FF]/15 text-[#1677FF] dark:text-[#60A9FF] hover:bg-[#1677FF] hover:text-white text-xs font-semibold active:scale-[.975] transition-[background-color,color,transform] cursor-pointer whitespace-nowrap"
                             >
                               Təhlil et
                             </button>
@@ -601,31 +617,30 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ user, initialTestId })
               </table>
             </div>
 
-            {/* Pagination */}
             {filteredAndSortedResults.length > pageSize && (
-              <div className="no-print px-4 py-2.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-xs text-slate-500">
-                <span>
-                  Göstərilir: <strong>{(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredAndSortedResults.length)}</strong> / {filteredAndSortedResults.length}
+              <div className="no-print px-5 py-3 border-t border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)] flex items-center justify-between text-xs text-slate-500">
+                <span className="tabular-nums">
+                  {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredAndSortedResults.length)} / {filteredAndSortedResults.length}
                 </span>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     disabled={currentPage === 1}
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                    aria-label="Əvvəlki səhifə"
+                    className="w-8 h-8 rounded-full grid place-items-center hover:bg-[#F3F7FD] dark:hover:bg-white/5 disabled:opacity-40 cursor-pointer"
                   >
-                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <span className="px-2 font-bold text-slate-700 dark:text-slate-300">
-                    {currentPage} / {totalPages}
-                  </span>
+                  <span className="px-2 font-semibold text-slate-700 dark:text-slate-300 tabular-nums">{currentPage} / {totalPages}</span>
                   <button
                     type="button"
                     disabled={currentPage === totalPages}
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                    aria-label="Növbəti səhifə"
+                    className="w-8 h-8 rounded-full grid place-items-center hover:bg-[#F3F7FD] dark:hover:bg-white/5 disabled:opacity-40 cursor-pointer"
                   >
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -639,110 +654,132 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ user, initialTestId })
       {/* ============================================================== */}
       {viewMode === 'analytics' && (
         <div className="flex flex-col gap-4">
-          <div className="no-print bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Təhlil ediləcək imtahan:</span>
+          <div className={`no-print ${CARD} rounded-[20px] p-3 pl-5 flex flex-wrap items-center gap-3`}>
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">İmtahan</span>
+            <div className="relative flex-1 min-w-[220px] max-w-md">
               <select
                 value={analyticsTestId}
                 onChange={(e) => setAnalyticsTestId(e.target.value)}
-                className="px-3 py-1.5 text-xs font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100"
+                aria-label="Təhlil ediləcək imtahan"
+                className={`${CTRL} w-full appearance-none pl-4 pr-10 font-semibold cursor-pointer`}
               >
                 {availableTests.length === 0 && <option value="">İmtahan yoxdur</option>}
                 {availableTests.map((t) => (
                   <option key={t.id} value={t.id}>{t.title}</option>
                 ))}
               </select>
+              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             </div>
           </div>
 
           {loadingAnalytics ? (
-            <div className="py-12 text-center text-xs text-slate-400">İmtahan təhlili hesablanır...</div>
+            <div className={`${CARD} rounded-[24px] py-12 text-center text-sm text-slate-400`}>Təhlil hesablanır…</div>
           ) : !examAnalytics || examAnalytics.total_participants === 0 ? (
-            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-2xl p-10 text-center text-xs text-slate-500">
-              Bu imtahan üzrə tamamlanmış şagird nəticəsi yoxdur.
+            <div className={`${CARD} rounded-[24px] p-12 text-center`}>
+              <BarChart3 className="w-7 h-7 mx-auto text-slate-300" />
+              <p className="mt-2 text-sm text-slate-500">Bu imtahan üzrə tamamlanmış nəticə yoxdur.</p>
             </div>
           ) : (
             <div className="print-clean-area flex flex-col gap-4">
-              {/* Summary + Hardest/Easiest */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-2xl p-4">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Sinfin Orta Nəticəsi</span>
-                  <div className="flex items-baseline gap-2 mt-1">
-                    <strong className="text-2xl font-black text-indigo-700 dark:text-cyan-400">{examAnalytics.avg_score} bal</strong>
-                    <span className="text-xs font-bold text-slate-500">({examAnalytics.avg_percentage}%)</span>
+              {(() => {
+                const qs = examAnalytics.question_accuracy || [];
+                const hard = qs.filter((q: any) => (Number(q.accuracy_percentage) || 0) < 40).length;
+                const ap = Number(examAnalytics.avg_percentage) || 0;
+                const K = [
+                  { label: 'İştirakçı', value: examAnalytics.total_participants, icon: Users, chip: 'bg-[#EAF3FF] text-[#1677FF] dark:bg-[#1677FF]/15 dark:text-[#60A9FF]' },
+                  { label: 'Ən yüksək bal', value: examAnalytics.max_score, icon: TrendingUp, chip: 'bg-[#E8F8EE] text-[#16A34A] dark:bg-emerald-500/15 dark:text-emerald-300' },
+                  { label: 'Ən aşağı bal', value: examAnalytics.min_score, icon: TrendingDown, chip: 'bg-[#FFEDEE] text-[#E5484D] dark:bg-rose-500/15 dark:text-rose-300' },
+                  { label: 'Çətin sual', value: `${hard} / ${qs.length}`, icon: XCircle, chip: 'bg-[#FFF4E5] text-[#D97706] dark:bg-amber-500/15 dark:text-amber-300' },
+                ];
+                return (
+                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div className={`${CARD} col-span-2 lg:col-span-1 rounded-[20px] p-4 brand-soft`}>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Orta nəticə</p>
+                      <p className="mt-1 flex items-baseline gap-1.5">
+                        <span className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">{examAnalytics.avg_score}</span>
+                        <span className="text-xs font-semibold text-slate-500">bal · {examAnalytics.avg_percentage}%</span>
+                      </p>
+                      <div className="mt-3 h-1.5 rounded-full bg-white/70 dark:bg-white/10 overflow-hidden">
+                        <div className={`h-full rounded-full ${tone(ap).bar}`} style={{ width: `${Math.min(100, ap)}%` }} />
+                      </div>
+                    </div>
+                    {K.map((k) => {
+                      const Icon = k.icon;
+                      return (
+                        <div key={k.label} className={`${CARD} rounded-[20px] p-4 flex items-center gap-3`}>
+                          <span className={`w-10 h-10 rounded-2xl grid place-items-center shrink-0 ${k.chip}`}><Icon className="w-5 h-5" /></span>
+                          <div className="min-w-0">
+                            <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums leading-none">{k.value}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{k.label}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    İştirakçı: {examAnalytics.total_participants} | Min: {examAnalytics.min_score} | Maks: {examAnalytics.max_score}
-                  </p>
-                </div>
+                );
+              })()}
 
-                <div className="bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4">
-                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase flex items-center gap-1">
-                    <TrendingUp className="w-3.5 h-3.5" /> Ən Asan Sual
-                  </span>
-                  {examAnalytics.easiest_question ? (
-                    <>
-                      <strong className="text-base font-black text-slate-900 dark:text-white mt-1 block">
-                        Sual №{examAnalytics.easiest_question.order_index} ({examAnalytics.easiest_question.accuracy_percentage}% düzgün)
-                      </strong>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                        {examAnalytics.easiest_question.text_preview}
-                      </p>
-                    </>
-                  ) : (
-                    <span className="text-xs text-slate-400 mt-1 block">Məlumat yoxdur</span>
-                  )}
-                </div>
-
-                <div className="bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-4">
-                  <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase flex items-center gap-1">
-                    <TrendingDown className="w-3.5 h-3.5" /> Ən Çətin Sual
-                  </span>
-                  {examAnalytics.hardest_question ? (
-                    <>
-                      <strong className="text-base font-black text-slate-900 dark:text-white mt-1 block">
-                        Sual №{examAnalytics.hardest_question.order_index} ({examAnalytics.hardest_question.accuracy_percentage}% düzgün)
-                      </strong>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                        {examAnalytics.hardest_question.text_preview}
-                      </p>
-                    </>
-                  ) : (
-                    <span className="text-xs text-slate-400 mt-1 block">Məlumat yoxdur</span>
-                  )}
-                </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {([
+                  { q: examAnalytics.easiest_question, label: 'Ən asan sual', icon: TrendingUp, chip: 'bg-[#E8F8EE] text-[#16A34A] dark:bg-emerald-500/15 dark:text-emerald-300' },
+                  { q: examAnalytics.hardest_question, label: 'Ən çətin sual', icon: TrendingDown, chip: 'bg-[#FFEDEE] text-[#E5484D] dark:bg-rose-500/15 dark:text-rose-300' },
+                ]).map((x) => {
+                  const Icon = x.icon;
+                  return (
+                    <div key={x.label} className={`${CARD} rounded-[20px] p-5`}>
+                      <div className="flex items-center gap-2">
+                        <span className={`w-8 h-8 rounded-xl grid place-items-center ${x.chip}`}><Icon className="w-4 h-4" /></span>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{x.label}</p>
+                      </div>
+                      {x.q ? (
+                        <>
+                          <p className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
+                            Sual {x.q.order_index} <span className="text-sm font-semibold text-slate-500">· {x.q.accuracy_percentage}% düzgün</span>
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 truncate">{x.q.text_preview}</p>
+                        </>
+                      ) : (
+                        <p className="mt-3 text-sm text-slate-400">Məlumat yoxdur</p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
-              {/* Question-by-Question Correct/Incorrect Percentages */}
-              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-200 dark:border-white/10">
-                  <h3 className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider">
-                    Suallar üzrə Düzgün və Səhv Cavab Faizləri
-                  </h3>
+              <div className={`${CARD} rounded-[24px] overflow-hidden`}>
+                <div className="px-5 pt-4 pb-2 flex items-center justify-between">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Suallar üzrə nəticə</h3>
+                  <span className="inline-flex items-center gap-3 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#22C55E]" />Düzgün</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#FDA4AF]" />Səhv</span>
+                  </span>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-white/10 text-[10px] font-bold uppercase text-slate-500">
+                  <table className="table-plain w-full text-left text-[13px]">
+                    <thead className="text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)]">
                       <tr>
-                        <th className="py-2.5 px-4">Sual</th>
-                        <th className="py-2.5 px-4">Mətn (önizləmə)</th>
-                        <th className="py-2.5 px-4 text-center">Düzgün %</th>
-                        <th className="py-2.5 px-4 text-center">Səhv %</th>
-                        <th className="py-2.5 px-4 w-44">Paylanma</th>
+                        <th className="py-3 pl-5 pr-3 w-16">Sual</th>
+                        <th className="py-3 px-3">Mətn</th>
+                        <th className="py-3 px-3 text-right w-24">Düzgün</th>
+                        <th className="py-3 px-3 text-right w-24">Səhv</th>
+                        <th className="py-3 pl-3 pr-5 w-56">Paylanma</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                    <tbody>
                       {(examAnalytics.question_accuracy || []).map((q: any) => {
-                        const wrongPct = q.incorrect_percentage ?? Math.round((100 - (q.accuracy_percentage || 0)) * 10) / 10;
+                        const acc = Number(q.accuracy_percentage) || 0;
+                        const wrongPct = q.incorrect_percentage ?? Math.round((100 - acc) * 10) / 10;
                         return (
-                          <tr key={q.question_id}>
-                            <td className="py-2 px-4 font-black text-slate-800 dark:text-white">№{q.order_index}</td>
-                            <td className="py-2 px-4 text-slate-600 dark:text-slate-300 max-w-xs truncate">{q.text_preview}</td>
-                            <td className="py-2 px-4 text-center font-bold text-emerald-600 dark:text-emerald-400">{q.accuracy_percentage}%</td>
-                            <td className="py-2 px-4 text-center font-bold text-rose-600 dark:text-rose-400">{wrongPct}%</td>
-                            <td className="py-2 px-4">
-                              <div className="w-full h-2 rounded-full bg-rose-200 dark:bg-rose-950 overflow-hidden">
-                                <div className="h-full bg-emerald-500" style={{ width: `${q.accuracy_percentage}%` }} />
+                          <tr key={q.question_id} className="border-b last:border-b-0 border-[#EEF3FA] dark:border-[rgba(148,184,238,0.08)] hover:bg-[#F7FAFE] dark:hover:bg-white/[0.03]">
+                            <td className="py-3 pl-5 pr-3">
+                              <span className="w-8 h-8 rounded-full bg-[#F3F7FD] dark:bg-white/5 grid place-items-center text-xs font-bold text-slate-600 dark:text-slate-300 tabular-nums">{q.order_index}</span>
+                            </td>
+                            <td className="py-3 px-3 text-slate-600 dark:text-slate-300 max-w-xs truncate">{q.text_preview}</td>
+                            <td className="py-3 px-3 text-right font-bold text-[#16A34A] dark:text-emerald-300 tabular-nums">{acc}%</td>
+                            <td className="py-3 px-3 text-right font-bold text-[#E5484D] dark:text-rose-300 tabular-nums">{wrongPct}%</td>
+                            <td className="py-3 pl-3 pr-5">
+                              <div className="w-full h-2 rounded-full bg-[#FFE4E8] dark:bg-rose-500/20 overflow-hidden" role="img" aria-label={`${acc}% düzgün`}>
+                                <div className="h-full rounded-full bg-[#22C55E]" style={{ width: `${Math.min(100, acc)}%` }} />
                               </div>
                             </td>
                           </tr>
@@ -753,38 +790,44 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ user, initialTestId })
                 </div>
               </div>
 
-              {/* Student Comparison Table */}
-              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-200 dark:border-white/10">
-                  <h3 className="text-xs font-black text-slate-800 dark:text-white uppercase tracking-wider">
-                    Şagirdlərin Nəticələrinin Müqayisəsi
-                  </h3>
+              <div className={`${CARD} rounded-[24px] overflow-hidden`}>
+                <div className="px-5 pt-4 pb-2">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Şagirdlərin müqayisəsi</h3>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-white/10 text-[10px] font-bold uppercase text-slate-500">
+                  <table className="table-plain w-full text-left text-[13px]">
+                    <thead className="text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-[#E6EFFA] dark:border-[rgba(148,184,238,0.12)]">
                       <tr>
-                        <th className="py-2.5 px-4">Yer</th>
-                        <th className="py-2.5 px-4">Şagird</th>
-                        <th className="py-2.5 px-4">Sinif</th>
-                        <th className="py-2.5 px-4 text-center">Bal</th>
-                        <th className="py-2.5 px-4 text-center">Faiz</th>
-                        <th className="py-2.5 px-4 text-center">Orta baldan fərq</th>
+                        <th className="py-3 pl-5 pr-3 w-16">Yer</th>
+                        <th className="py-3 px-3">Şagird</th>
+                        <th className="py-3 px-3">Sinif</th>
+                        <th className="py-3 px-3 text-right">Bal</th>
+                        <th className="py-3 px-3">Faiz</th>
+                        <th className="py-3 pl-3 pr-5 text-right">Ortadan fərq</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                    <tbody>
                       {[...(examAnalytics.participants || [])]
                         .sort((a: any, b: any) => (b.score || 0) - (a.score || 0))
                         .map((p: any, i: number) => {
                           const diff = Math.round(((p.score || 0) - (examAnalytics.avg_score || 0)) * 10) / 10;
+                          const pct = Number(p.percentage) || 0;
+                          const name = `${p.student_name || ''} ${p.student_surname || ''}`.trim() || 'Şagird';
                           return (
-                            <tr key={p.id}>
-                              <td className="py-2 px-4 font-black text-slate-500">{i + 1}</td>
-                              <td className="py-2 px-4 font-bold text-slate-900 dark:text-white">{p.student_name} {p.student_surname}</td>
-                              <td className="py-2 px-4 text-slate-500">{p.class_name || '—'}</td>
-                              <td className="py-2 px-4 text-center font-black">{p.score}</td>
-                              <td className="py-2 px-4 text-center font-bold">{p.percentage}%</td>
-                              <td className={`py-2 px-4 text-center font-bold ${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            <tr key={p.id} className="border-b last:border-b-0 border-[#EEF3FA] dark:border-[rgba(148,184,238,0.08)] hover:bg-[#F7FAFE] dark:hover:bg-white/[0.03]">
+                              <td className="py-3 pl-5 pr-3">
+                                <span className={`w-8 h-8 rounded-full grid place-items-center text-xs font-bold tabular-nums ${i === 0 ? 'bg-[#FFF4E5] text-[#D97706]' : 'bg-[#F3F7FD] dark:bg-white/5 text-slate-600 dark:text-slate-300'}`}>{i + 1}</span>
+                              </td>
+                              <td className="py-3 px-3">
+                                <span className="flex items-center gap-2.5">
+                                  <span className={`w-8 h-8 rounded-full grid place-items-center text-[11px] font-extrabold ${avTone(name)}`}>{`${(p.student_name || '?')[0] || ''}${(p.student_surname || '')[0] || ''}`.toUpperCase()}</span>
+                                  <span className="font-semibold text-slate-900 dark:text-white">{name}</span>
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 text-slate-500">{p.class_name || '—'}</td>
+                              <td className="py-3 px-3 text-right font-bold text-slate-900 dark:text-white tabular-nums">{p.score}</td>
+                              <td className="py-3 px-3"><span className={`h-6 px-2 rounded-full text-xs font-bold tabular-nums inline-flex items-center ${tone(pct).badge}`}>{p.percentage}%</span></td>
+                              <td className={`py-3 pl-3 pr-5 text-right font-bold tabular-nums ${diff >= 0 ? 'text-[#16A34A] dark:text-emerald-300' : 'text-[#E5484D] dark:text-rose-300'}`}>
                                 {diff >= 0 ? `+${diff}` : diff}
                               </td>
                             </tr>
@@ -916,9 +959,35 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ user, initialTestId })
                           </span>
                         </div>
 
-                        {ans.explanation && (
-                          <div className="p-2 bg-white/80 dark:bg-slate-800/80 rounded border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[11px]">
-                            <strong>İzah:</strong> <MathRenderer content={ans.explanation} />
+                        {(ans.explanation || ans.video_url) && (
+                          <div className="p-2 bg-white/80 dark:bg-slate-800/80 rounded border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[11px] space-y-1.5">
+                            {ans.explanation && (
+                              <div>
+                                <strong>İzah:</strong> <MathRenderer content={ans.explanation} />
+                              </div>
+                            )}
+                            {ans.video_url && (
+                              <div>
+                                {ans.video_url.startsWith('data:video') ||
+                                /\.(mp4|webm|mov)(\?|$)/i.test(ans.video_url) ||
+                                ans.video_url.startsWith('/uploads/') ? (
+                                  <video
+                                    src={ans.video_url}
+                                    controls
+                                    className="w-full max-h-52 rounded-lg bg-black mt-1"
+                                  />
+                                ) : ans.video_url.startsWith('http') ? (
+                                  <a
+                                    href={ans.video_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-medium"
+                                  >
+                                    Video izaha bax
+                                  </a>
+                                ) : null}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -927,6 +996,28 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ user, initialTestId })
                 </div>
               );
             })()}
+          </div>
+        </div>
+      )}
+      {/* Per-Student Personal Analytics Dashboard Modal */}
+      {selectedStudentProfile && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+          onClick={() => setSelectedStudentProfile(null)}
+        >
+          <div
+            className="w-full max-w-5xl max-h-[90vh] overflow-y-auto bg-slate-50 dark:bg-[#0D1526] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-4 sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <StudentAnalyticsDashboard
+              studentName={selectedStudentProfile.name}
+              studentClass={selectedStudentProfile.className}
+              sessions={selectedStudentSessions}
+              onClose={() => setSelectedStudentProfile(null)}
+              onInspectSession={(sessionId) => {
+                handleOpenDetail(sessionId);
+              }}
+            />
           </div>
         </div>
       )}

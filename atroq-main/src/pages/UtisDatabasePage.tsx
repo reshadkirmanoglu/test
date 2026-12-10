@@ -1,5 +1,5 @@
 // src/pages/UtisDatabasePage.tsx
-// ATROQ Education – UTİS İnteqrasiyası və Ölkə üzrə Məktəb-Şagird Bazası (Azərbaycan Respublikası Vahid Reyestri)
+// Bilora – UTİS İnteqrasiyası və Ölkə üzrə Məktəb-Şagird Bazası (Azərbaycan Respublikası Vahid Reyestri)
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import * as XLSX from 'xlsx';
@@ -490,7 +490,7 @@ export const UtisDatabasePage: React.FC<UtisDatabasePageProps> = ({ user, onNavi
       if (res.success) {
         setAlertBanner({
           type: 'success',
-          message: res.message || `${res.added_count} şagird uğurla ATROQ bazasına əlavə edildi.`
+          message: res.message || `${res.added_count} şagird uğurla Bilora bazasına əlavə edildi.`
         });
         setShowUtisImportModal(false);
         loadStudents();
@@ -665,7 +665,7 @@ export const UtisDatabasePage: React.FC<UtisDatabasePageProps> = ({ user, onNavi
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Məktəblər');
-    const fileName = `ATROQ_Azərbaycan_Məktəbləri_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const fileName = `BILORA_Azərbaycan_Məktəbləri_${new Date().toISOString().slice(0, 10)}.xlsx`;
     XLSX.writeFile(wb, fileName);
     setAlertBanner({ type: 'success', message: `Məktəblər ${fileName} faylına ixrac edildi` });
   };
@@ -691,7 +691,7 @@ export const UtisDatabasePage: React.FC<UtisDatabasePageProps> = ({ user, onNavi
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Məktəblər Şablon');
-    XLSX.writeFile(wb, 'ATROQ_Məktəblər_İdxal_Sablon.xlsx');
+    XLSX.writeFile(wb, 'BILORA_Məktəblər_İdxal_Sablon.xlsx');
   };
 
   // Məktəblərin Excel-lə İdxalı
@@ -1034,7 +1034,7 @@ export const UtisDatabasePage: React.FC<UtisDatabasePageProps> = ({ user, onNavi
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'UTİS Şagird Bazası');
-    const fileName = `ATROQ_UTIS_Məktəb_Şagird_Bazası_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const fileName = `BILORA_UTIS_Məktəb_Şagird_Bazası_${new Date().toISOString().slice(0, 10)}.xlsx`;
     XLSX.writeFile(wb, fileName);
     setAlertBanner({ type: 'success', message: `Məlumatlar ${fileName} faylına ixrac edildi` });
   };

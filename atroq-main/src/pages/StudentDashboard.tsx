@@ -4,6 +4,19 @@ import { User, TestSession } from '../types';
 import { api } from '../lib/api';
 import { getUserAvatar } from '../lib/avatarUtils';
 import { TestCardThumbnail } from '../components/ui/TestCardThumbnail';
+import { UiSelect } from '../components/ui/Select';
+import { StudentAnalyticsDashboard } from '../components/StudentAnalyticsDashboard';
+import { getPerformancePalette } from '../lib/semanticColors';
+import {
+  ASSESSMENT_CATEGORY_TABS,
+  DIFFICULTY_LEVELS,
+  AssessmentCategory,
+  DifficultyLevel,
+  classifyAssessmentCategory,
+  getAssessmentCategoryLabel,
+  deriveTestDifficulty,
+  deriveTestTopic,
+} from '../lib/testMarketplaceUtils';
 import {
   Key,
   GraduationCap,
@@ -75,6 +88,57 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [checkoutLoading, setCheckoutLoading] = useState<boolean>(false);
   const [checkoutResponse, setCheckoutResponse] = useState<any | null>(null);
   const [checkoutError, setCheckoutError] = useState<string>('');
+
+  // Marketplace & Catalog Filters (İmtahan / Sınaq / Test + Fənn / Çətinlik / Mövzu)
+  const [catalogCategory, setCatalogCategory] = useState<'all' | AssessmentCategory>('all');
+  const [catalogSubject, setCatalogSubject] = useState<string>('Hamısı');
+  const [catalogDifficulty, setCatalogDifficulty] = useState<'Hamısı' | DifficultyLevel>('Hamısı');
+  const [catalogTopic, setCatalogTopic] = useState<string>('Hamısı');
+
+  useEffect(() => {
+    setCatalogCategory('all');
+    setCatalogSubject('Hamısı');
+    setCatalogDifficulty('Hamısı');
+    setCatalogTopic('Hamısı');
+  }, [activeTab]);
+
+  const activeCatalogSource = useMemo(() => {
+    if (activeTab === 'student_free_tests') return freeTests;
+    if (activeTab === 'student_paid_tests') return paidTests;
+    return [];
+  }, [activeTab, freeTests, paidTests]);
+
+  const catalogCategoryCounts = useMemo(() => {
+    const counts = { all: activeCatalogSource.length, imtahan: 0, sinaq: 0, test: 0 };
+    activeCatalogSource.forEach((t) => {
+      counts[classifyAssessmentCategory(t)] += 1;
+    });
+    return counts;
+  }, [activeCatalogSource]);
+
+  const catalogSubjects = useMemo(() => {
+    const subs = Array.from(new Set(activeCatalogSource.map((t) => t.subject).filter(Boolean)));
+    return ['Hamısı', ...subs];
+  }, [activeCatalogSource]);
+
+  const catalogTopics = useMemo(() => {
+    const base =
+      catalogSubject === 'Hamısı'
+        ? activeCatalogSource
+        : activeCatalogSource.filter((t) => t.subject === catalogSubject);
+    const topics = Array.from(new Set(base.map((t) => deriveTestTopic(t)).filter(Boolean)));
+    return ['Hamısı', ...topics];
+  }, [activeCatalogSource, catalogSubject]);
+
+  const filteredCatalogTests = useMemo(() => {
+    return activeCatalogSource.filter((t) => {
+      if (catalogCategory !== 'all' && classifyAssessmentCategory(t) !== catalogCategory) return false;
+      if (catalogSubject !== 'Hamısı' && t.subject !== catalogSubject) return false;
+      if (catalogDifficulty !== 'Hamısı' && deriveTestDifficulty(t) !== catalogDifficulty) return false;
+      if (catalogTopic !== 'Hamısı' && deriveTestTopic(t) !== catalogTopic) return false;
+      return true;
+    });
+  }, [activeCatalogSource, catalogCategory, catalogSubject, catalogDifficulty, catalogTopic]);
 
   useEffect(() => {
     if (initialTab) {
@@ -162,11 +226,6 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
               <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                 <div className="min-w-0 flex-1">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/75 dark:bg-white/10 text-[#1155B8] dark:text-sky-200 text-[11px] font-bold mb-3">
-                    <GraduationCap className="w-3.5 h-3.5" />
-                    <span>ATROQ EDUNEX Şagird Portalı</span>
-                  </span>
-
                   <div className="flex items-center gap-3.5">
                     <img
                       src={getUserAvatar(user)}
@@ -177,9 +236,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white truncate">
                         {user.full_name}
                       </h1>
-                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5 max-w-xl leading-relaxed">
-                        Şagird portalı · Nümunə testlər, imtahan kodu və şəxsi nəticələr
-                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/75 dark:bg-white/10 text-[#1155B8] dark:text-sky-200 text-[10px] font-semibold">
+                          <GraduationCap className="w-3 h-3" />
+                          <span>Bilora Şagird Portalı</span>
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -187,7 +249,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => switchTab('student_free_tests')}
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1677FF] hover:bg-[#0D65E8] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#1677FF]/30 hover:-translate-y-0.5 transition-all cursor-pointer"
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#1677FF] hover:bg-[#0D65E8] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#1677FF]/30 hover:-translate-y-0.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer"
                     >
                       <span>Testə Başla</span>
                       <ArrowRight className="w-4 h-4" />
@@ -299,9 +361,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   type="button"
                   disabled
                   aria-disabled="true"
-                  className="rounded-[22px] p-4 border bg-[#FFF6E5] dark:bg-amber-500/10 border-[#FCE6BD] dark:border-amber-400/20 text-left flex items-center gap-3 opacity-70 cursor-not-allowed"
+                  className="lingora-tile-amber rounded-[22px] p-4 text-left flex items-center gap-3 opacity-75 cursor-not-allowed"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-white/80 dark:bg-white/10 text-[#F59E0B] dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-2xl bg-[#F59E0B] text-white shadow-sm shadow-amber-500/30 flex items-center justify-center shrink-0">
                     <BookOpen className="w-[18px] h-[18px]" />
                   </div>
                   <div className="min-w-0">
@@ -318,14 +380,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => switchTab('student_free_tests')}
-                  className="rounded-[22px] p-4 border bg-[#EBFBF0] dark:bg-emerald-500/12 border-[#D0F4DC] dark:border-emerald-400/20 text-left flex items-center justify-between gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer group"
+                  className="lingora-tile-mint rounded-[22px] p-4 text-left flex items-center justify-between gap-3 hover:-translate-y-0.5 hover:shadow-md transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-white/80 dark:bg-white/10 text-[#22B55A] dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[#22C55E] text-white shadow-sm shadow-emerald-500/30 flex items-center justify-center shrink-0">
                       <Layers className="w-[18px] h-[18px]" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[13px] font-extrabold text-slate-900 dark:text-white block truncate">
+                      <span className="text-[13px] font-extrabold text-slate-900 dark:text-white block leading-snug">
                         Nümunə testlər
                       </span>
                       <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mt-0.5">
@@ -339,14 +401,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => switchTab('student_paid_tests')}
-                  className="rounded-[22px] p-4 border bg-[#F2EEFF] dark:bg-violet-500/12 border-[#E3DBFF] dark:border-violet-400/20 text-left flex items-center justify-between gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer group"
+                  className="lingora-tile-violet rounded-[22px] p-4 text-left flex items-center justify-between gap-3 hover:-translate-y-0.5 hover:shadow-md transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-white/80 dark:bg-white/10 text-[#7C5CFC] dark:text-violet-300 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[#8B5CF6] text-white shadow-sm shadow-violet-500/30 flex items-center justify-center shrink-0">
                       <Sparkles className="w-[18px] h-[18px]" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[13px] font-extrabold text-slate-900 dark:text-white block truncate">
+                      <span className="text-[13px] font-extrabold text-slate-900 dark:text-white block leading-snug">
                         Ödənişli testlər
                       </span>
                       <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mt-0.5">
@@ -360,14 +422,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => switchTab('enter_test')}
-                  className="rounded-[22px] p-4 border bg-[#FFF0EC] dark:bg-rose-500/12 border-[#FFE0D7] dark:border-rose-400/20 text-left flex items-center justify-between gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer group"
+                  className="lingora-tile-coral rounded-[22px] p-4 text-left flex items-center justify-between gap-3 hover:-translate-y-0.5 hover:shadow-md transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer group"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-white/80 dark:bg-white/10 text-[#F15B4C] dark:text-rose-300 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[#F9645B] text-white shadow-sm shadow-rose-500/30 flex items-center justify-center shrink-0">
                       <Key className="w-[18px] h-[18px]" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[13px] font-extrabold text-slate-900 dark:text-white block truncate">
+                      <span className="text-[13px] font-extrabold text-slate-900 dark:text-white block leading-snug">
                         Kod ilə Giriş
                       </span>
                       <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mt-0.5">
@@ -383,59 +445,70 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
           {/* Sağ sütun */}
           <div className="lg:col-span-4 flex flex-col gap-5 min-w-0">
-            <section className="atroq-card rounded-[26px] p-5 flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                  Orta Müvəffəqiyyət
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => switchTab('results')}
-                  className="text-xs font-bold text-[#1677FF] dark:text-[#60A9FF] hover:underline cursor-pointer"
-                >
-                  Nəticələr ›
-                </button>
-              </div>
+            {(() => {
+              const avgPal = getPerformancePalette(avgScoreNum);
+              return (
+                <section className={`rounded-[26px] border p-5 flex flex-col gap-4 shadow-xs ${avgPal.card}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                        Orta Müvəffəqiyyət
+                      </h3>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${avgPal.badge}`}>
+                        {avgPal.label}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => switchTab('results')}
+                      className={`text-xs font-bold hover:underline cursor-pointer ${avgPal.text}`}
+                    >
+                      Nəticələr ›
+                    </button>
+                  </div>
 
-              <div className="flex items-center gap-4">
-                <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
-                  <svg className="w-24 h-24 -rotate-90" viewBox="0 0 88 88">
-                    <circle
-                      cx="44"
-                      cy="44"
-                      r={ringRadius}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="8"
-                      className="text-[#E7F2FF] dark:text-white/10"
-                    />
-                    <circle
-                      cx="44"
-                      cy="44"
-                      r={ringRadius}
-                      fill="none"
-                      stroke="#1677FF"
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      strokeDasharray={ringCircumference}
-                      strokeDashoffset={ringOffset}
-                    />
-                  </svg>
-                  <span className="absolute text-base font-black text-slate-900 dark:text-white tabular-nums">
-                    {avgScoreNum.toFixed(1)}%
-                  </span>
-                </div>
+                  <div className="flex items-center gap-4">
+                    <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                      <svg className="w-24 h-24 -rotate-90" viewBox="0 0 88 88">
+                        <circle
+                          cx="44"
+                          cy="44"
+                          r={ringRadius}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="8"
+                          className="text-slate-200/80 dark:text-white/10"
+                        />
+                        <circle
+                          cx="44"
+                          cy="44"
+                          r={ringRadius}
+                          fill="none"
+                          stroke={avgPal.hex}
+                          strokeWidth="8"
+                          strokeLinecap="round"
+                          strokeDasharray={ringCircumference}
+                          strokeDashoffset={ringOffset}
+                          className="transition-[transform,background-color,border-color,box-shadow,color] duration-500"
+                        />
+                      </svg>
+                      <span className={`absolute text-base font-black tabular-nums ${avgPal.text}`}>
+                        {avgScoreNum.toFixed(1)}%
+                      </span>
+                    </div>
 
-                <div>
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {myResults.length} tamamlanmış test
-                  </p>
-                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-1">
-                    {purchasedTests.length} alınmış test hesabınızda aktivdir.
-                  </p>
-                </div>
-              </div>
-            </section>
+                    <div>
+                      <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        {myResults.length} tamamlanmış test
+                      </p>
+                      <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-1">
+                        {purchasedTests.length} alınmış test hesabınızda aktivdir.
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              );
+            })()}
 
             <section className="atroq-card rounded-[26px] p-5 flex flex-col gap-3">
               <div className="flex items-center justify-between">
@@ -457,27 +530,38 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 </p>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {myResults.slice(0, 4).map((r) => (
-                    <div
-                      key={r.id}
-                      className="px-3 py-2.5 rounded-2xl bg-[#F6FAFF] dark:bg-white/[0.04] flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <span className="text-xs font-bold text-slate-900 dark:text-white block truncate">
-                          {r.test_title || 'Sınaq'}
-                        </span>
-                        <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block">
-                          {r.correct_count} düz • {r.incorrect_count} səhv
+                  {myResults.slice(0, 4).map((r) => {
+                    const rowPal = getPerformancePalette(Number(r.percentage || 0));
+                    return (
+                      <div
+                        key={r.id}
+                        className={`px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2 ${rowPal.card}`}
+                      >
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white block truncate">
+                            {r.test_title || 'Sınaq'}
+                          </span>
+                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block">
+                            {r.correct_count} düz • {r.incorrect_count} səhv
+                          </span>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-black border shrink-0 tabular-nums ${rowPal.badge}`}>
+                          {r.percentage}%
                         </span>
                       </div>
-                      <span className="text-xs font-black text-[#1677FF] dark:text-[#60A9FF] shrink-0">
-                        {r.percentage}%
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
+          </div>
+
+          {/* Şəxsi Analitika Dashboard (Keçən sınaqlar, fənlər üzrə analiz, qrafiklər) */}
+          <div className="lg:col-span-12 pt-1">
+            <StudentAnalyticsDashboard
+              studentName={user.full_name}
+              sessions={myResults}
+            />
           </div>
         </div>
       )}
@@ -525,48 +609,140 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             )}
           </div>
 
+          {/* Minimal Modern İmtahan / Sınaq / Test Ayrımı və Filtrlər */}
+          {(activeTab === 'student_free_tests' || activeTab === 'student_paid_tests') && (
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 p-1.5 rounded-2xl bg-slate-100/80 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800">
+              {/* Minimal segmented pill tabs */}
+              <div className="flex flex-wrap items-center gap-1">
+                {ASSESSMENT_CATEGORY_TABS.map((tab) => {
+                  const active = catalogCategory === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setCatalogCategory(tab.id)}
+                      className={`h-8 px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-[transform,background-color,border-color,box-shadow,color] cursor-pointer ${
+                        active
+                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={`text-[10.5px] tabular-nums ${
+                          active ? 'text-[#155EEF] dark:text-sky-400 font-semibold' : 'text-slate-400 dark:text-slate-500'
+                        }`}
+                      >
+                        {catalogCategoryCounts[tab.id]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Minimal custom UiSelect filters */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 lg:w-[460px] shrink-0">
+                <UiSelect
+                  size="sm"
+                  value={catalogSubject}
+                  onChange={(val) => {
+                    setCatalogSubject(val);
+                    setCatalogTopic('Hamısı');
+                  }}
+                  options={catalogSubjects.map((sub) => ({
+                    value: sub,
+                    label: sub === 'Hamısı' ? 'Fənn: Hamısı' : sub,
+                  }))}
+                />
+
+                <UiSelect
+                  size="sm"
+                  value={catalogDifficulty}
+                  onChange={(val) => setCatalogDifficulty(val as 'Hamısı' | DifficultyLevel)}
+                  options={DIFFICULTY_LEVELS.map((lvl) => ({
+                    value: lvl,
+                    label: lvl === 'Hamısı' ? 'Çətinlik: Hamısı' : lvl,
+                  }))}
+                />
+
+                <UiSelect
+                  size="sm"
+                  value={catalogTopic}
+                  onChange={(val) => setCatalogTopic(val)}
+                  options={catalogTopics.map((topic) => ({
+                    value: topic,
+                    label: topic === 'Hamısı' ? 'Mövzu: Hamısı' : topic,
+                  }))}
+                />
+              </div>
+            </div>
+          )}
+
           {/* TAB: Nümunə testlər (Pulsuz) */}
           {activeTab === 'student_free_tests' && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {loading ? (
                 <div className="col-span-full py-10 text-center text-xs text-slate-400">Yüklənir...</div>
-              ) : freeTests.length === 0 ? (
+              ) : filteredCatalogTests.length === 0 ? (
                 <div className="col-span-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center text-xs text-slate-500">
-                  Hazırda pulsuz nümunə test yoxdur.
+                  Seçilmiş kateqoriya üzrə pulsuz qiymətləndirmə tapılmadı.
                 </div>
               ) : (
-                freeTests.map((t) => (
-                  <div
-                    key={t.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#155EEF]/40 rounded-2xl p-3.5 flex flex-col justify-between gap-3 transition-colors"
-                  >
-                    <div className="flex flex-col gap-2.5">
-                      <TestCardThumbnail
-                        title={t.title}
-                        subject={t.subject}
-                        grade={t.grade_group || 'Ümumi'}
-                        badge="Pulsuz"
-                        badgeTone="free"
-                      />
-
-                      <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        <span className="truncate">{t.exam_model || 'Sınaq testi'}</span>
-                        <span className="shrink-0 tabular-nums">
-                          {t.total_questions} sual · {t.duration_minutes} dəq
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onTakeTest(t.share_code || t.id)}
-                      className="w-full h-9 rounded-xl bg-[#155EEF] hover:bg-[#1249C4] text-white font-medium text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                filteredCatalogTests.map((t, idx) => {
+                  const cat = classifyAssessmentCategory(t);
+                  const diff = deriveTestDifficulty(t);
+                  return (
+                    <div
+                      key={t.id}
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#155EEF]/40 rounded-2xl p-3.5 flex flex-col justify-between gap-3 transition-colors"
                     >
-                      <Play className="w-3.5 h-3.5 fill-white" />
-                      <span>Testə başla</span>
-                    </button>
-                  </div>
-                ))
+                      <div className="flex flex-col gap-2.5">
+                        <TestCardThumbnail
+                          id={t.id}
+                          index={idx}
+                          title={t.title}
+                          subject={t.subject}
+                          grade={t.grade_group || 'Ümumi'}
+                          badge="Pulsuz"
+                          badgeTone="free"
+                        />
+
+                        <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+                          <span className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/50 text-[#155EEF] dark:text-sky-300 text-[10.5px] font-semibold">
+                            {getAssessmentCategoryLabel(cat)}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold ${
+                              diff === 'Çətin'
+                                ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                                : diff === 'Asan'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                                : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            {diff}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="truncate">{deriveTestTopic(t)}</span>
+                          <span className="shrink-0 tabular-nums">
+                            {t.total_questions} sual · {t.duration_minutes} dəq
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onTakeTest(t.share_code || t.id)}
+                        className="w-full h-9 rounded-xl bg-[#155EEF] hover:bg-[#1249C4] text-white font-medium text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-white" />
+                        <span>Testə başla</span>
+                      </button>
+                    </div>
+                  );
+                })
               )}
             </div>
           )}
@@ -575,38 +751,60 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           {activeTab === 'student_paid_tests' && (
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {paidTests.length === 0 ? (
+                {filteredCatalogTests.length === 0 ? (
                   <div className="col-span-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center text-xs text-slate-500">
-                    Hazırda satışda ödənişli test yoxdur.
+                    Seçilmiş kateqoriya üzrə ödənişli qiymətləndirmə tapılmadı.
                   </div>
                 ) : (
-                  paidTests.map((t) => (
-                    <div
-                      key={t.id}
-                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-400/60 rounded-2xl p-3.5 flex flex-col justify-between gap-3 transition-colors"
-                    >
-                      <div className="flex flex-col gap-2.5">
-                        <TestCardThumbnail
-                          title={t.title}
-                          subject={t.subject}
-                          grade={t.grade_group || 'Ümumi'}
-                          badge={t.is_purchased ? 'Alınıb' : '5 AZN'}
-                          badgeTone={t.is_purchased ? 'owned' : 'paid'}
-                        />
+                  filteredCatalogTests.map((t, idx) => {
+                    const cat = classifyAssessmentCategory(t);
+                    const diff = deriveTestDifficulty(t);
+                    return (
+                      <div
+                        key={t.id}
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-400/60 rounded-2xl p-3.5 flex flex-col justify-between gap-3 transition-colors"
+                      >
+                        <div className="flex flex-col gap-2.5">
+                          <TestCardThumbnail
+                            id={t.id}
+                            index={idx}
+                            title={t.title}
+                            subject={t.subject}
+                            grade={t.grade_group || 'Ümumi'}
+                            badge={t.is_purchased ? 'Alınıb' : `${t.price_azn || 5} AZN`}
+                            badgeTone={t.is_purchased ? 'owned' : 'paid'}
+                          />
 
-                        {t.description && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 px-0.5 break-words">
-                            {t.description}
-                          </p>
-                        )}
+                          <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+                            <span className="px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/50 text-[#155EEF] dark:text-sky-300 text-[10.5px] font-semibold">
+                              {getAssessmentCategoryLabel(cat)}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold ${
+                                diff === 'Çətin'
+                                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                                  : diff === 'Asan'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'
+                              }`}
+                            >
+                              {diff}
+                            </span>
+                          </div>
 
-                        <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span className="truncate">{t.exam_model || 'Premium sınaq'}</span>
-                          <span className="shrink-0 tabular-nums">
-                            {t.total_questions} sual · {t.duration_minutes} dəq
-                          </span>
+                          {t.description && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 px-0.5 break-words">
+                              {t.description}
+                            </p>
+                          )}
+
+                          <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="truncate">{deriveTestTopic(t)}</span>
+                            <span className="shrink-0 tabular-nums">
+                              {t.total_questions} sual · {t.duration_minutes} dəq
+                            </span>
+                          </div>
                         </div>
-                      </div>
 
                       {t.is_purchased ? (
                         <button
@@ -628,11 +826,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           className="w-full h-9 rounded-xl bg-[#155EEF] hover:bg-[#1249C4] text-white font-medium text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Lock className="w-3.5 h-3.5" />
-                          <span>Testi al – 5 AZN</span>
+                          <span>Testi al – {t.price_azn || 5} AZN</span>
                         </button>
                       )}
                     </div>
-                  ))
+                  );
+                })
                 )}
               </div>
             </div>
@@ -722,50 +921,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
           )}
 
-          {/* TAB: Results */}
+          {/* TAB: Results (Tam Şəxsi Analitika Dashboard) */}
           {activeTab === 'results' && (
-            <div className="atroq-card overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-500/[0.06] dark:bg-white/[0.04] border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                    <tr>
-                      <th className="py-3 px-4">İmtahan</th>
-                      <th className="py-3 px-4 text-center">Düzgün</th>
-                      <th className="py-3 px-4 text-center">Səhv</th>
-                      <th className="py-3 px-4 text-center">Toplanan Bal</th>
-                      <th className="py-3 px-4 text-center">Müvəffəqiyyət</th>
-                      <th className="py-3 px-4">Müddət</th>
-                      <th className="py-3 px-4">Tarix</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                    {myResults.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="py-8 text-center text-slate-400">Hələ tamamlanmış imtahan nəticəniz yoxdur.</td>
-                      </tr>
-                    ) : (
-                      myResults.map((r) => (
-                        <tr key={r.id} className="hover:bg-slate-500/[0.04] transition-colors">
-                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">{r.test_title || 'Sınaq'}</td>
-                          <td className="py-3 px-4 text-center text-emerald-600 dark:text-emerald-400 font-bold">{r.correct_count}</td>
-                          <td className="py-3 px-4 text-center text-rose-600 dark:text-rose-400 font-bold">{r.incorrect_count}</td>
-                          <td className="py-3 px-4 text-center font-black text-slate-900 dark:text-white">{r.score}</td>
-                          <td className="py-3 px-4 text-center">
-                            <span className="px-2 py-0.5 rounded-full font-bold text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                              {r.percentage}%
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">{formatDuration(r.duration_seconds)}</td>
-                          <td className="py-3 px-4 text-slate-400 dark:text-slate-500 text-[11px]">
-                            {r.completed_at ? new Date(r.completed_at).toLocaleDateString('az-AZ') : '-'}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <StudentAnalyticsDashboard
+              studentName={user.full_name}
+              sessions={myResults}
+            />
           )}
         </>
       )}

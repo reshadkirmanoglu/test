@@ -1,5 +1,5 @@
 // src/components/ReviewAllQuestionsModal.tsx
-// ATROQ Education - Bütün Sualları Yoxla və Redaktə Et Modalı
+// Bilora - Bütün Sualları Yoxla və Redaktə Et Modalı
 import React from 'react';
 import { Question } from '../types';
 import { MathRenderer } from './MathRenderer';

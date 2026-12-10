@@ -93,6 +93,27 @@ export const MatchingQuestionEditor: React.FC<MatchingQuestionEditorProps> = ({
     commit(leftItems, nextRight, nextMap);
   };
 
+  const handleApplyPresetCount = (targetCount: number) => {
+    const nextLeft: MatchingItem[] = Array.from({ length: targetCount }, (_, i) => ({
+      id: `L${i + 1}`,
+      text: leftItems[i]?.text || '',
+    }));
+    const nextRight: MatchingItem[] = Array.from({ length: targetCount }, (_, i) => ({
+      id: `R${i + 1}`,
+      text: rightItems[i]?.text || '',
+    }));
+    const nextMap: Record<string, string> = {};
+    nextLeft.forEach((l, i) => {
+      const existing = correctMap[l.id];
+      if (existing && nextRight.some((r) => r.id === existing)) {
+        nextMap[l.id] = existing;
+      } else {
+        nextMap[l.id] = nextRight[i].id;
+      }
+    });
+    commit(nextLeft, nextRight, nextMap);
+  };
+
   const matchedCount = leftItems.filter((l) => Boolean(correctMap[l.id])).length;
 
   return (
@@ -110,9 +131,27 @@ export const MatchingQuestionEditor: React.FC<MatchingQuestionEditorProps> = ({
             </p>
           </div>
         </div>
-        <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-[11px] font-bold text-[#007AFF] dark:text-sky-300 shrink-0">
-          {matchedCount} / {leftItems.length} uyğunluq təyin edilib
-        </span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800">
+            {[3, 5, 10].map((cnt) => (
+              <button
+                key={cnt}
+                type="button"
+                onClick={() => handleApplyPresetCount(cnt)}
+                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                  leftItems.length === cnt
+                    ? 'bg-[#155EEF] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                {cnt} sual
+              </button>
+            ))}
+          </div>
+          <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-[11px] font-bold text-[#007AFF] dark:text-sky-300">
+            {matchedCount} / {leftItems.length} uyğunluq
+          </span>
+        </div>
       </div>
 
       {/* Two-Column Editor */}

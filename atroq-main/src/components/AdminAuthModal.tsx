@@ -2,122 +2,102 @@
 import React, { useState } from 'react';
 import { User } from '../types';
 import { api } from '../lib/api';
-import { Shield, Lock, X, AlertCircle, ShieldAlert, Cpu, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Mail, Lock, X, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
 
 interface AdminAuthModalProps {
   onSuccess: (adminUser: User) => void;
   onClose: () => void;
 }
 
+const field =
+  'w-full h-11 pl-10 pr-3 text-sm rounded-xl bg-[#F3F7FD] dark:bg-[#0D1526] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.18)] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#1677FF] dark:focus:border-[#60A9FF] focus:ring-4 focus:ring-[#1677FF]/10 transition-[border-color,box-shadow]';
+
 export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({ onSuccess, onClose }) => {
+  const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
+  const [show, setShow] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password) {
-      setErrorMsg('Administrator şifrəsi daxil edilməlidir');
+    if (!email.trim() || !password) {
+      setErrorMsg('E-poçt və şifrəni daxil edin');
       return;
     }
-
     try {
       setLoading(true);
       setErrorMsg('');
-      const res = await api.login('admin@edunex.az', password);
+      const res = await api.login(email.trim(), password, 'admin');
       if (res.user.role === 'admin') {
         onSuccess(res.user);
         onClose();
       } else {
-        setErrorMsg('Bu hesab administrator səlahiyyətinə malik deyil');
+        setErrorMsg('Bu hesabın administrator səlahiyyəti yoxdur');
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Şifrə yanlışdır');
+      setErrorMsg(err.message || 'E-poçt və ya şifrə yanlışdır');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Modal Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-900/40 dark:bg-slate-950/85 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
+      <div className="fixed inset-0 bg-[#0D1526]/45 dark:bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative rounded-3xl bg-white dark:bg-slate-900/90 border border-amber-300 dark:border-amber-500/40 shadow-2xl max-w-sm w-full p-6 sm:p-7 text-center overflow-hidden z-10 text-slate-900 dark:text-white animate-in fade-in zoom-in-95">
-        {/* Ambient Glow */}
-        <div className="absolute -top-24 -right-24 w-48 h-48 bg-amber-500/10 dark:bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-indigo-500/10 dark:bg-cyan-600/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative z-10 w-full max-w-[400px] rounded-[28px] bg-white dark:bg-[#111B2E] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] shadow-[0_30px_80px_-30px_rgba(22,119,255,0.45)] p-7 text-slate-900 dark:text-white">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Bağla"
+          className="absolute top-4 right-4 w-9 h-9 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-[#F3F7FD] dark:hover:bg-white/5 transition-[background-color,color] cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
 
-        <div className="flex justify-end relative z-20">
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl transition-all border border-slate-200 dark:border-slate-700/50 cursor-pointer"
-            title="Bağla"
-          >
-            <X className="w-4 h-4" />
-          </button>
+        <div className="w-12 h-12 rounded-2xl grid place-items-center bg-[#1677FF]/10 dark:bg-[#60A9FF]/15 text-[#1677FF] dark:text-[#60A9FF] mb-5">
+          <ShieldCheck className="w-6 h-6" strokeWidth={1.8} />
         </div>
-
-        {/* Official ATROQ Logo */}
-        <div className="flex justify-center mb-3">
-          <div className="bg-white px-4 py-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm inline-flex items-center justify-center">
-            <img
-              src="/assets/atroq-logo.png"
-              alt="ATROQ Education Logo"
-              className="h-12 sm:h-14 w-auto object-contain"
-            />
-          </div>
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/80 border border-amber-200 dark:border-amber-500/40 text-[9.5px] font-mono tracking-widest text-amber-800 dark:text-amber-300 uppercase shadow-xs mb-2">
-          <Cpu className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-          <span>CYBER SECURITY CLEARANCE</span>
-        </div>
-
-        <h3 className="font-black text-lg text-slate-900 dark:bg-gradient-to-r dark:from-amber-200 dark:via-white dark:to-yellow-200 dark:bg-clip-text dark:text-transparent">
-          Administrator Girişi
-        </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-5">
-          Təhlükəsizlik üçün baş administrator şifrəsini daxil edin.
-        </p>
+        <h3 id="admin-login-title" className="text-[22px] font-extrabold tracking-tight">Administrator girişi</h3>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-6">Platformanı idarə etmək üçün admin hesabınızla daxil olun.</p>
 
         {errorMsg && (
-          <div className="p-3 mb-4 bg-rose-50 dark:bg-rose-950/70 border border-rose-200 dark:border-rose-500/60 text-rose-700 dark:text-rose-300 text-xs rounded-xl flex items-center gap-2 text-left animate-in fade-in">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 dark:text-rose-400" />
+          <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2" role="alert">
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <form onSubmit={handleAdminLogin} className="flex flex-col gap-3.5">
-          <div className="relative">
-            <Lock className="w-4 h-4 text-amber-500 dark:text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="password"
-              required
-              autoFocus
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Admin şifrəsi..."
-              className="w-full pl-10 pr-3 py-2.5 text-xs bg-slate-50 dark:bg-slate-950/80 border border-slate-300 dark:border-slate-700/80 hover:border-amber-500/50 focus:border-amber-500 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 shadow-xs transition-all font-sans"
-            />
+        <form onSubmit={handleAdminLogin} className="flex flex-col gap-3">
+          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300" htmlFor="admin-email">E-poçt</label>
+          <div className="relative -mt-1.5">
+            <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input id="admin-email" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@bilora.az" className={field} />
+          </div>
+          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-1" htmlFor="admin-pass">Şifrə</label>
+          <div className="relative -mt-1.5">
+            <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input id="admin-pass" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Şifrə" className={`${field} pr-11`} />
+            <button
+              type="button"
+              onClick={() => setShow((v) => !v)}
+              aria-label={show ? 'Şifrəni gizlət' : 'Şifrəni göstər'}
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer transition-[color]"
+            >
+              {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="mt-3 h-11 w-full rounded-full bg-[#1677FF] hover:bg-[#0F66E6] text-white text-sm font-bold flex items-center justify-center gap-2 shadow-[0_10px_24px_-10px_rgba(22,119,255,0.7)] active:scale-[.975] transition-[background-color,transform] cursor-pointer disabled:opacity-60"
           >
-            <span>{loading ? 'Təsdiqlənir...' : 'GİRİŞİ TƏSDİQLƏ'}</span>
-            <ArrowRight className="w-4 h-4" />
+            {loading ? 'Yoxlanılır…' : 'Daxil ol'}
+            {!loading && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
-
-        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-          Demo şifrə: <strong className="font-mono text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-500/30">admin123</strong>
-        </p>
       </div>
     </div>
   );

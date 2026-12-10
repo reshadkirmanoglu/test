@@ -2,7 +2,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Question, QuestionOption, QuestionType, GraphData } from '../types';
 import { GraphLaboratory } from './GraphLaboratory';
-import { SituationQuestionModal } from './SituationQuestionModal';
 import { DocSnippetModal } from './DocSnippetModal';
 import { QUESTION_TYPES } from '../lib/constants';
 import { ALL_SCHOOL_SUBJECTS } from '../lib/curriculumData';
@@ -39,7 +38,10 @@ import {
   ZoomIn,
   ZoomOut,
   Save,
-  Edit3
+  Edit3,
+  Link2,
+  PlayCircle,
+  X
 } from 'lucide-react';
 
 export function stripLatex(raw: string): string {
@@ -109,7 +111,7 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
   onFocusQuestionEditor,
 }) => {
   const [showGraphLab, setShowGraphLab] = useState<boolean>(false);
-  const [showSituationModal, setShowSituationModal] = useState<boolean>(false);
+  const [newSituationKeyword, setNewSituationKeyword] = useState<string>('');
   const [showSnippetModal, setShowSnippetModal] = useState<boolean>(false);
   const [snippetTarget, setSnippetTarget] = useState<string>('question');
   const [previewMode, setPreviewMode] = useState<boolean>(false);
@@ -130,6 +132,59 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
   }, [activeQuestionIndex]);
   const [videoUploading, setVideoUploading] = useState<boolean>(false);
   const [generatingAiDiagram, setGeneratingAiDiagram] = useState<boolean>(false);
+  const explanationVideoInputRef = useRef<HTMLInputElement | null>(null);
+  const [showExplanationVideoPicker, setShowExplanationVideoPicker] = useState<boolean>(false);
+  const [explanationVideoSearch, setExplanationVideoSearch] = useState<string>('');
+  const [mediaLibraryVideos, setMediaLibraryVideos] = useState<any[]>([]);
+  const [loadingMediaLibrary, setLoadingMediaLibrary] = useState<boolean>(false);
+
+  const filteredMediaLibraryVideos = useMemo(() => {
+    const q = explanationVideoSearch.trim().toLowerCase();
+    if (!q) return mediaLibraryVideos;
+    return mediaLibraryVideos.filter(
+      (m: any) =>
+        String(m.title || '').toLowerCase().includes(q) ||
+        String(m.subject || '').toLowerCase().includes(q) ||
+        String(m.grade || '').toLowerCase().includes(q)
+    );
+  }, [mediaLibraryVideos, explanationVideoSearch]);
+
+  const openExplanationVideoPicker = async () => {
+    const next = !showExplanationVideoPicker;
+    setShowExplanationVideoPicker(next);
+    if (next && mediaLibraryVideos.length === 0) {
+      setLoadingMediaLibrary(true);
+      try {
+        const res = await api.getMediaFeed();
+        setMediaLibraryVideos(Array.isArray(res?.items) ? res.items : []);
+      } catch {
+        setMediaLibraryVideos([]);
+      } finally {
+        setLoadingMediaLibrary(false);
+      }
+    }
+  };
+
+  const handleExplanationVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !currentQ) return;
+    setVideoUploading(true);
+    try {
+      const uploaded = await api.uploadVideo(file);
+      if (uploaded?.url) {
+        onUpdateQuestion(activeQuestionIndex, {
+          ...currentQ,
+          video_url: uploaded.url,
+          explanation_video_title: file.name,
+        });
+      }
+    } catch (err) {
+      console.error('Explanation video upload failed:', err);
+    } finally {
+      setVideoUploading(false);
+      if (e.target) e.target.value = '';
+    }
+  };
 
   // Sual mətni üçün kursor mövqeyini izləməklə Word Equation açmaq
   const openWordEquationForQuestion = () => {
@@ -619,7 +674,25 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
             const isActive = idx === activeQuestionIndex;
             const status = questionStatusMap[idx] || { isComplete: false };
             const isAudioQuestion = isListeningActive && (listeningQuestionRange ? audioQuestionSet.has(idx + 1) : (q.is_listening ?? true));
-            const isSituation = Boolean(q.situation_text?.trim() || q.is_situation);
+            const isSituation = q.question_type === 'situation' || Boolean(q.situation_text?.trim() || q.is_situation);
+            const isMatching = q.question_type === 'matching';
+            const isOpen = q.question_type === 'open_ended' || q.question_type === 'numeric';
+
+            const activeCls = isSituation
+              ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-xs shadow-amber-500/25'
+              : isMatching
+                ? 'bg-violet-600 hover:bg-violet-700 text-white border-violet-600 shadow-xs shadow-violet-500/25'
+                : isOpen
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-xs shadow-emerald-500/25'
+                  : 'bg-[#1677FF] hover:bg-[#0D65E8] text-white border-[#1677FF] shadow-xs shadow-[#1677FF]/25';
+
+            const idleCls = isSituation
+              ? 'bg-amber-50 hover:bg-amber-100/80 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
+              : isMatching
+                ? 'bg-violet-50 hover:bg-violet-100/80 dark:bg-violet-500/20 text-violet-800 dark:text-violet-300 border-violet-300 dark:border-violet-500/40'
+                : isOpen
+                  ? 'bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40'
+                  : 'bg-[#EEF5FF] hover:bg-[#E1EEFF] dark:bg-blue-500/15 text-[#155EEF] dark:text-sky-300 border-[#BFD9FF] dark:border-blue-500/35';
 
             return (
               <button
@@ -627,22 +700,21 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
                 ref={isActive ? activeBtnRef : null}
                 type="button"
                 onClick={() => onSelectQuestion(idx)}
-                className={`min-w-[30px] h-7 px-1.5 rounded-lg text-[11px] font-medium relative flex items-center justify-center gap-1 transition-colors border cursor-pointer select-none tabular-nums ${
-                  isActive
-                    ? 'bg-[#155EEF] hover:bg-[#1249C4] text-white border-[#155EEF] font-semibold z-10'
-                    : status.isComplete
-                    ? 'bg-emerald-50/80 hover:bg-emerald-100/80 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-                    : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                className={`min-w-[30px] h-7 px-1.5 rounded-lg text-[11px] font-semibold relative flex items-center justify-center gap-1 transition-colors border cursor-pointer select-none tabular-nums ${
+                  isActive ? `${activeCls} z-10` : idleCls
                 }`}
-                title={`Sual ${idx + 1}${status.isComplete ? ' (Hazır)' : ' (Redaktə)'}`}
+                title={`Sual ${idx + 1} (${isSituation ? 'Situasiya' : isMatching ? 'Uyğunlaşdırma' : isOpen ? 'Açıq' : 'Qapalı'}${status.isComplete ? ' · Hazır' : ''})`}
               >
                 {isAudioQuestion && (
-                  <Headphones className={`w-2.5 h-2.5 shrink-0 ${isActive ? 'text-white/90' : 'text-[#155EEF]'}`} />
+                  <Headphones className={`w-2.5 h-2.5 shrink-0 ${isActive ? 'text-white/90' : 'text-[#1677FF]'}`} />
                 )}
                 {isSituation && !isAudioQuestion && (
-                  <Layers className={`w-2.5 h-2.5 shrink-0 ${isActive ? 'text-amber-200' : 'text-amber-500'}`} />
+                  <Layers className={`w-2.5 h-2.5 shrink-0 ${isActive ? 'text-amber-100' : 'text-amber-600'}`} />
                 )}
                 <span className="leading-none">{idx + 1}</span>
+                {status.isComplete && !isActive && (
+                  <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-emerald-500" />
+                )}
               </button>
             );
           })}
@@ -650,13 +722,42 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
       </div>
       )}
 
-      {/* 2. QUESTION EDITOR BODY — Minimal və səliqəli */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col gap-4 text-slate-800 dark:text-slate-100">
+      {/* 2. QUESTION EDITOR BODY — Sual növünə uyğun zərif Lingora rəngli çərçivə */}
+      {(() => {
+        const qType = currentQ.question_type;
+        const cardFrameCls =
+          qType === 'situation'
+            ? 'border-amber-300/90 dark:border-amber-500/40 shadow-[0_10px_28px_-14px_rgba(245,158,11,0.22)]'
+            : qType === 'matching'
+              ? 'border-violet-300/90 dark:border-violet-500/40 shadow-[0_10px_28px_-14px_rgba(139,92,246,0.22)]'
+              : qType === 'open_ended' || qType === 'numeric'
+                ? 'border-emerald-300/90 dark:border-emerald-500/40 shadow-[0_10px_28px_-14px_rgba(16,185,129,0.22)]'
+                : 'border-[#BFD9FF] dark:border-blue-500/40 shadow-[0_10px_28px_-14px_rgba(22,119,255,0.20)]';
+        const headerTintCls =
+          qType === 'situation'
+            ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-800/40'
+            : qType === 'matching'
+              ? 'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200/80 dark:border-violet-800/40'
+              : qType === 'open_ended' || qType === 'numeric'
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-800/40'
+                : 'bg-[#F3F8FF] dark:bg-blue-950/25 border-[#DCEBFF] dark:border-blue-800/40';
+        return (
+      <div className={`bg-white dark:bg-slate-900 border-[1.5px] rounded-[24px] overflow-hidden flex flex-col text-slate-800 dark:text-slate-100 transition-[border-color,box-shadow] duration-150 ${cardFrameCls}`}>
         {/* Top bar: Vahid sətirdə Sual № + Növ + Fənn + Bal */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className={`flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 border-b transition-colors duration-150 ${headerTintCls}`}>
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-2">
-              <span className="h-6 px-2 rounded-md bg-[#155EEF] text-white font-semibold text-xs inline-flex items-center justify-center tabular-nums">
+              <span
+                className={`h-6 px-2 rounded-md text-white font-semibold text-xs inline-flex items-center justify-center tabular-nums transition-colors ${
+                  currentQ.question_type === 'situation'
+                    ? 'bg-amber-500'
+                    : currentQ.question_type === 'matching'
+                      ? 'bg-violet-600'
+                      : currentQ.question_type === 'open_ended' || currentQ.question_type === 'numeric'
+                        ? 'bg-emerald-600'
+                        : 'bg-[#1677FF]'
+                }`}
+              >
                 #{activeQuestionIndex + 1}
               </span>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white leading-tight">
@@ -756,66 +857,175 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
           </div>
         </div>
 
-        {/* SITUATION TYPE: Show Common Situation Scenario Textbox & 10 Keywords */}
-        {currentQ.question_type === 'situation' && (
-          <div className="p-4 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-700/50 rounded-2xl flex flex-col gap-3 shadow-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-amber-200 dark:border-amber-800/50">
-              <span className="text-xs font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-                Situasiya Tipli Sual (10 Açar Söz və Qiymətləndirmə)
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={openWordEquationForSituation}
-                  className="px-2.5 py-1 bg-sky-500 hover:bg-sky-600 text-slate-950 font-bold rounded-lg text-xs shadow-2xs flex items-center gap-1 transition-all cursor-pointer"
-                  title="Situasiya üçün Word Equation riyazi redaktorunu aç"
-                >
-                  <Calculator className="w-3.5 h-3.5" />
-                  <span>Word Equation</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSituationModal(true)}
-                  className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-2xs flex items-center gap-1 transition-all"
-                  title="Situasiya mətni, 10 açar söz və DİM qiymətləndirmə rejimini redaktə et"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Redaktə et (10 Açar Söz)</span>
-                </button>
+        <div className="p-4 sm:p-5 flex flex-col gap-4">
+        {/* SITUATION TYPE: Inline Situasiya Mətni, Model Cavab və Dinamik Açar Sözlər (Popupsız) */}
+        {currentQ.question_type === 'situation' && (() => {
+          const activeKeywords = (currentQ.situation_keywords || []).filter((k) => k && k.trim());
+          const addKeyword = () => {
+            const val = newSituationKeyword.trim();
+            if (!val || activeKeywords.length >= 10) return;
+            onUpdateQuestion(activeQuestionIndex, {
+              ...currentQ,
+              situation_keywords: [...activeKeywords, val],
+            });
+            setNewSituationKeyword('');
+          };
+          const removeKeyword = (idxToRemove: number) => {
+            onUpdateQuestion(activeQuestionIndex, {
+              ...currentQ,
+              situation_keywords: activeKeywords.filter((_, idx) => idx !== idxToRemove),
+            });
+          };
+          const rawModelAns = currentQ.situation_model_answer || currentQ.correct_answer || '';
+          const safeModelAns = rawModelAns.trim().startsWith('{') && rawModelAns.includes('"L1"') ? '' : rawModelAns;
+
+          return (
+            <div className="p-4 bg-[#FFFBEB]/80 dark:bg-amber-950/25 border border-amber-200/90 dark:border-amber-700/50 rounded-2xl flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-200/70 dark:border-amber-800/40">
+                <span className="text-xs font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+                  <Layers className="size-4 text-amber-600 dark:text-amber-400" />
+                  <span>Situasiya parametrləri</span>
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Qiymətləndirmə rejimi */}
+                  <div className="inline-flex items-center gap-0.5 p-0.5 bg-white/90 dark:bg-slate-900 rounded-full border border-amber-200/80 dark:border-amber-800/60 text-[11px] font-medium">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateQuestion(activeQuestionIndex, {
+                          ...currentQ,
+                          situation_grading_mode: 'keywords_10',
+                        })
+                      }
+                      className={`px-2.5 py-0.5 rounded-full transition-colors cursor-pointer ${
+                        (currentQ.situation_grading_mode || 'keywords_10') === 'keywords_10'
+                          ? 'bg-amber-500 text-white font-semibold'
+                          : 'text-amber-900/70 dark:text-amber-200/70 hover:text-amber-950'
+                      }`}
+                    >
+                      Açar sözlər
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateQuestion(activeQuestionIndex, {
+                          ...currentQ,
+                          situation_grading_mode: 'dim_tiered',
+                        })
+                      }
+                      className={`px-2.5 py-0.5 rounded-full transition-colors cursor-pointer ${
+                        currentQ.situation_grading_mode === 'dim_tiered'
+                          ? 'bg-amber-500 text-white font-semibold'
+                          : 'text-amber-900/70 dark:text-amber-200/70 hover:text-amber-950'
+                      }`}
+                    >
+                      DİM tipli
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={openWordEquationForSituation}
+                    className="h-7 px-2.5 bg-[#EAF3FF] hover:bg-[#DCEBFF] dark:bg-sky-950/60 text-[#1677FF] dark:text-[#60A9FF] font-semibold rounded-full text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
+                    title="Situasiya üçün Word Equation riyazi redaktorunu aç"
+                  >
+                    <Calculator className="size-3.5" />
+                    <span>Word Equation</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-semibold text-amber-900 dark:text-amber-300">
+                    Situasiya mətni (ümumi kontekst)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={currentQ.situation_text || ''}
+                    onChange={(e) => onUpdateQuestion(activeQuestionIndex, { ...currentQ, situation_text: e.target.value })}
+                    onPaste={handlePasteSituation}
+                    placeholder="Situasiyanın ümumi mətnini, şərtini və kontekstini daxil edin..."
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 focus:border-amber-500 rounded-xl focus:outline-none text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-semibold text-amber-900 dark:text-amber-300">
+                    Model cavab (nümunə düzgün cavab)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={safeModelAns}
+                    onChange={(e) =>
+                      onUpdateQuestion(activeQuestionIndex, {
+                        ...currentQ,
+                        situation_model_answer: e.target.value,
+                        correct_answer: e.target.value,
+                      })
+                    }
+                    placeholder="Şagirdin yazmalı olduğu nümunə cavabı qeyd edin..."
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 focus:border-amber-500 rounded-xl focus:outline-none text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+
+              {/* Dinamik Açar Sözlər (İnline əlavə et + sil) */}
+              <div className="flex flex-col gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-300">
+                    Açar sözlər ({activeKeywords.length}/10):
+                  </span>
+                  <div className="flex items-center gap-1.5 flex-1 min-w-[200px] max-w-sm">
+                    <input
+                      type="text"
+                      value={newSituationKeyword}
+                      onChange={(e) => setNewSituationKeyword(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addKeyword();
+                        }
+                      }}
+                      placeholder="Açar söz yazın və Enter basın..."
+                      disabled={activeKeywords.length >= 10}
+                      className="flex-1 h-8 px-3 text-xs bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 focus:border-amber-500 rounded-full focus:outline-none text-slate-800 dark:text-slate-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={addKeyword}
+                      disabled={!newSituationKeyword.trim() || activeKeywords.length >= 10}
+                      className="h-8 px-3 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                    >
+                      + Əlavə et
+                    </button>
+                  </div>
+                </div>
+
+                {activeKeywords.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {activeKeywords.map((kw, i) => (
+                      <span
+                        key={`${kw}-${i}`}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-700/70 text-amber-950 dark:text-amber-200 pl-2.5 pr-1.5 py-1 rounded-full"
+                      >
+                        <span>{kw}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeKeyword(i)}
+                          aria-label={`${kw} açar sözünü sil`}
+                          className="size-4 rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-bold text-amber-900 dark:text-amber-300">Situasiya Mətni:</label>
-              <textarea
-                rows={3}
-                value={currentQ.situation_text || ''}
-                onChange={(e) => onUpdateQuestion(activeQuestionIndex, { ...currentQ, situation_text: e.target.value })}
-                onPaste={handlePasteSituation}
-                placeholder="Situasiyanın ümumi mətnini, şərtini və kontekstini daxil edin..."
-                className="w-full px-3 py-2 text-xs bg-white border border-amber-300 focus:border-amber-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-slate-800"
-              />
-            </div>
-
-            {/* Badges for 10 Keywords & Grading Mode */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[10px] font-bold text-amber-950 bg-amber-200/90 border border-amber-300 px-2.5 py-0.5 rounded-full">
-                Model: {currentQ.situation_grading_mode === 'dim_tiered' ? 'DİM Tipli Qiymətləndirmə' : 'Açar sözlər (Hər biri 10%)'}
-              </span>
-              {(currentQ.situation_keywords || []).filter(k => k && k.trim()).map((kw, i) => (
-                <span key={i} className="text-[10px] font-semibold bg-white border border-amber-300 text-amber-900 px-2 py-0.5 rounded-lg shadow-2xs">
-                  {i + 1}. {kw}
-                </span>
-              ))}
-              {(!currentQ.situation_keywords || currentQ.situation_keywords.filter(k => k && k.trim()).length === 0) && (
-                <span className="text-[11px] text-amber-700 italic">
-                  Açar sözlər daxil edilməyib. 'Redaktə et' düyməsinə klikləyərək 10 açar sözü təyin edin.
-                </span>
-              )}
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Question Text Box */}
         <div className="flex flex-col gap-2">
@@ -1092,7 +1302,7 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
         )}
 
         {/* Answer Options OR Open-Ended Answer OR Matching Two-Column Editor */}
-        {currentQ.question_type === 'matching' ? (
+        {currentQ.question_type === 'situation' ? null : currentQ.question_type === 'matching' ? (
           <MatchingQuestionEditor
             question={currentQ}
             onChange={(updated) => onUpdateQuestion(activeQuestionIndex, updated)}
@@ -1207,25 +1417,58 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
         )}
 
         {/* Explanation Section */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 Həll izahı
               </h4>
               <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                (istəyə bağlı)
+                (mətn və ya video izah)
               </span>
             </div>
-            <button
-              type="button"
-              onClick={openWordEquationForExplanation}
-              className="h-7 px-2 text-[11px] font-medium text-[#155EEF] dark:text-blue-400 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-md hover:bg-sky-100 inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              <Calculator className="w-3 h-3" />
-              <span>Düstur</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={openWordEquationForExplanation}
+                className="h-7 px-2 text-[11px] font-medium text-[#155EEF] dark:text-blue-400 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-md hover:bg-sky-100 inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <Calculator className="w-3 h-3" />
+                <span>Düstur</span>
+              </button>
+
+              <input
+                ref={explanationVideoInputRef}
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime"
+                onChange={handleExplanationVideoUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={videoUploading}
+                onClick={() => explanationVideoInputRef.current?.click()}
+                className="h-7 px-2 text-[11px] font-medium text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 rounded-md hover:bg-violet-100 inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+              >
+                <Video className="w-3 h-3" />
+                <span>{videoUploading ? 'Yüklənir...' : 'Video yüklə'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={openExplanationVideoPicker}
+                className={`h-7 px-2 text-[11px] font-medium rounded-md border inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  showExplanationVideoPicker
+                    ? 'bg-[#155EEF] text-white border-[#155EEF]'
+                    : 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                }`}
+              >
+                <Link2 className="w-3 h-3" />
+                <span>Video izahlardan bağla</span>
+              </button>
+            </div>
           </div>
+
           <textarea
             rows={2}
             value={currentQ.explanation || ''}
@@ -1233,6 +1476,133 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
             placeholder="Sualın qısa həll izahı..."
             className="w-full px-3.5 py-2 text-xs sm:text-[13px] text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#155EEF]/15 focus:border-[#155EEF] transition-colors resize-y min-h-[48px]"
           />
+
+          {/* Yüklənmiş Video / Reels izahlarından axtarış və seçim paneli */}
+          {showExplanationVideoPicker && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={explanationVideoSearch}
+                  onChange={(e) => setExplanationVideoSearch(e.target.value)}
+                  placeholder="Yüklənmiş videolarınızdan ad və ya fənn üzrə axtar..."
+                  className="flex-1 min-w-[180px] h-8 px-3 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#155EEF]"
+                />
+                <button
+                  type="button"
+                  disabled={videoUploading}
+                  onClick={() => explanationVideoInputRef.current?.click()}
+                  className="h-8 px-3 rounded-lg bg-[#155EEF] hover:bg-[#1249C4] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{videoUploading ? 'Yüklənir...' : 'Yeni video yüklə'}</span>
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  Yüklənmiş videolarınız ({filteredMediaLibraryVideos.length}):
+                </div>
+                {loadingMediaLibrary ? (
+                  <div className="text-[11px] text-slate-400 py-2">Videolar yüklənir...</div>
+                ) : filteredMediaLibraryVideos.length === 0 ? (
+                  <div className="text-[11px] text-slate-400 py-1.5">
+                    {mediaLibraryVideos.length === 0
+                      ? 'Hələ yüklənmiş video yoxdur. "Yeni video yüklə" düyməsi ilə cihazınızdan video əlavə edin.'
+                      : 'Axtarışa uyğun yüklənmiş video tapılmadı.'}
+                  </div>
+                ) : (
+                  <div className="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
+                    {filteredMediaLibraryVideos.map((m: any) => {
+                      const targetUrl = m.video_url || `edunex-media://${m.id}`;
+                      const isLinked = currentQ.video_url === targetUrl;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            onUpdateQuestion(activeQuestionIndex, {
+                              ...currentQ,
+                              video_url: targetUrl,
+                              explanation_video_title: m.title,
+                              explanation: currentQ.explanation?.trim()
+                                ? currentQ.explanation
+                                : m.summary || `Video izah: ${m.title}`,
+                            });
+                            setShowExplanationVideoPicker(false);
+                          }}
+                          className={`p-2 rounded-lg border text-left flex items-center gap-2 transition-colors cursor-pointer ${
+                            isLinked
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-900 dark:text-emerald-200'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 hover:border-[#155EEF]/50 text-slate-800 dark:text-slate-200'
+                          }`}
+                        >
+                          <PlayCircle className="w-4 h-4 text-[#155EEF] shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] font-semibold truncate">{m.title}</div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                              {m.subject} · {m.duration_label || 'Video'}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Bağlanmış / yüklənmiş video izah önizləməsi */}
+          {currentQ.video_url && (
+            <div className="p-2.5 rounded-xl bg-violet-50/60 dark:bg-violet-950/25 border border-violet-200 dark:border-violet-800/70 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0 text-xs font-semibold text-violet-900 dark:text-violet-200">
+                  <PlayCircle className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                  <span className="truncate">
+                    {currentQ.explanation_video_title || 'Həll videosu əlavə edilib'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateQuestion(activeQuestionIndex, {
+                      ...currentQ,
+                      video_url: undefined,
+                      explanation_video_title: undefined,
+                    })
+                  }
+                  className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                  title="Video izahı sil"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              {currentQ.video_url.startsWith('data:video') ||
+              /\.(mp4|webm|mov)(\?|$)/i.test(currentQ.video_url) ||
+              currentQ.video_url.startsWith('/uploads/') ? (
+                <video
+                  src={currentQ.video_url}
+                  controls
+                  className="w-full max-h-48 rounded-lg bg-black"
+                />
+              ) : currentQ.video_url.startsWith('http') ? (
+                <a
+                  href={currentQ.video_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-medium text-[#155EEF] dark:text-sky-400 hover:underline break-all inline-flex items-center gap-1"
+                >
+                  <Link2 className="w-3 h-3 shrink-0" />
+                  {currentQ.video_url}
+                </a>
+              ) : (
+                <span className="text-[11px] text-violet-700 dark:text-violet-300">
+                  Video izahlar bölməsi ilə əlaqələndirilib
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Hər sualdan sonra: Yadda saxla */}
@@ -1273,22 +1643,10 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
             </div>
           </div>
         )}
+        </div>
       </div>
-
-      {/* Situation Question Modal */}
-      <SituationQuestionModal
-        isOpen={showSituationModal}
-        onClose={() => setShowSituationModal(false)}
-        initialQuestion={currentQ}
-        questionNumber={activeQuestionIndex + 1}
-        onSave={(data) => {
-          onUpdateQuestion(activeQuestionIndex, {
-            ...currentQ,
-            ...data
-          });
-        }}
-        onDelete={() => onDeleteQuestion(activeQuestionIndex)}
-      />
+        );
+      })()}
 
       {/* PDF / Word Document Snippet & Crop Modal */}
       <DocSnippetModal

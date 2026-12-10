@@ -8,7 +8,6 @@ import {
   FilePenLine,
   Trophy,
   BookOpen,
-  FileText,
   CirclePlay,
   GraduationCap,
   Edit3,
@@ -25,7 +24,6 @@ import type { SupportedLang } from './navTranslations';
 export type TeacherCategoryId =
   | 'dashboard'
   | 'teacher_lessons'
-  | 'lesson_plans'
   | 'reels'
   | 'cat_test_engineering'
   | 'cat_exams'
@@ -81,32 +79,22 @@ export const TEACHER_CATEGORIES: TeacherCategoryConfig[] = [
   {
     id: 'teacher_lessons',
     icon: BookOpen,
-    accent: 'blue',
+    accent: 'amber',
+    disabled: true,
+    comingSoonBadge: {
+      az: 'Tezliklə',
+      en: 'Soon',
+      ru: 'Скоро',
+    },
     title: {
       az: 'Dərslər',
-      en: 'Lessons',
+      en: 'Lesson',
       ru: 'Уроки',
     },
     subtitle: {
-      az: 'Elektron dərsliklər, dərs planları, interaktiv dərslər, AI müəllim və tapşırıqlar',
+      az: 'Dərs materialları və video dərslər tezliklə əlavə olunacaq',
       en: 'Lessons and course materials coming soon',
       ru: 'Уроки и учебные материалы скоро появятся',
-    },
-    subItems: [],
-  },
-  {
-    id: 'lesson_plans',
-    icon: FileText,
-    accent: 'indigo',
-    title: {
-      az: 'Dərs İcmalı',
-      en: 'Lesson Plans',
-      ru: 'Планы уроков',
-    },
-    subtitle: {
-      az: 'AI əsaslı dərs icmalı hazırlama, redaktə, PDF ixracı və çap studiyası',
-      en: 'AI-powered lesson plan studio with editing, PDF export, and printing',
-      ru: 'Студия планов уроков с ИИ, редактированием, экспортом PDF и печатью',
     },
     subItems: [],
   },

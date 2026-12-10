@@ -1,5 +1,5 @@
 // server/routes/mediaFeedRoutes.js
-// ATROQ Education - Unified Educational Media & Reels Feed (Reels 9:16 + Long Video Lessons 16:9 + Quiz Explanations)
+// Bilora - Unified Educational Media & Reels Feed (Reels 9:16 + Long Video Lessons 16:9 + Quiz Explanations)
 import express from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';

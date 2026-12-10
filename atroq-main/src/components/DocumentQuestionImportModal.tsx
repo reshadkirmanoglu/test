@@ -1,3 +1,4 @@
+import { aiAuthHeaders } from '../lib/aiAuthHeaders';
 // src/components/DocumentQuestionImportModal.tsx
 // EDUNEX Word və PDF sənədlərindən test suallarının avtomatik analizi, önizlənməsi və testə əlavə edilməsi
 import React, { useState, useRef } from 'react';
@@ -137,12 +138,12 @@ export const DocumentQuestionImportModal: React.FC<DocumentQuestionImportModalPr
             if (!ctx) continue;
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            await page.render({ canvasContext: ctx, viewport }).promise;
+            await page.render({ canvas, canvasContext: ctx, viewport }).promise;
             const base64 = canvas.toDataURL('image/png').split(',')[1];
 
             const resp = await fetch('/api/ai/ocr-image', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: aiAuthHeaders(),
               body: JSON.stringify({
                 imageBase64: base64,
                 mimeType: 'image/png',

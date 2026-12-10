@@ -19,9 +19,10 @@ import {
   Eye,
   Plus
 } from 'lucide-react';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 // Configure PDF.js worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 interface PdfQuestionSelectorProps {
   onAddQuestion: (question: PdfQuestionItem) => void;
@@ -69,7 +70,7 @@ export const PdfQuestionSelector: React.FC<PdfQuestionSelectorProps> = ({
     try {
       setLoading(true);
       setFileName(name);
-      const loadingTask = pdfjsLib.getDocument(data);
+      const loadingTask = pdfjsLib.getDocument(typeof data === 'string' ? { url: data } : { data });
       const doc = await loadingTask.promise;
       setPdfDoc(doc);
       setNumPages(doc.numPages);
@@ -121,6 +122,7 @@ export const PdfQuestionSelector: React.FC<PdfQuestionSelectorProps> = ({
       }
 
       const renderContext = {
+        canvas,
         canvasContext: ctx,
         viewport: viewport,
       };

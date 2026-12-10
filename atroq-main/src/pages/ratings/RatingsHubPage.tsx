@@ -151,7 +151,7 @@ export const RatingsHubPage: React.FC<RatingsHubPageProps> = ({
         <div className="relative z-10 max-w-3xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-400/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold mb-3 backdrop-blur-sm shadow-2xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-            <span>EDUNEX Mərkəzi Reytinq Portalı</span>
+            <span>Bilora Mərkəzi Reytinq Portalı</span>
           </div>
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-900 dark:text-white mb-2">
             Bütün Reytinq və Monitorinq Sistemi

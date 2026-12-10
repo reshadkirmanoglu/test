@@ -1,5 +1,5 @@
 // src/components/MultiSubjectSelector.tsx
-// EDUNEX Çoxfənli Test Seçimi Komponenti - Genişləndirilmiş və Yığcam Dizayn
+// Bilora Çoxfənli Test Seçimi Komponenti - Genişləndirilmiş və Yığcam Dizayn
 import React, { useState, useMemo } from 'react';
 import { ALL_SCHOOL_SUBJECTS, SubjectCategory } from '../lib/curriculumData';
 import {

@@ -37,6 +37,8 @@ import { api } from '../lib/api';
 import { useThemeLanguage } from '../context/ThemeLanguageContext';
 import { UiSelect } from '../components/ui/Select';
 import { getDefaultAvatarForRole } from '../lib/avatarUtils';
+import { ReelItem, REEL_STYLES } from '../components/reels/ReelItem';
+import { VideoGrid, ShortsShelf, WatchView } from '../components/reels/VideoLessons';
 
 export interface ReelsPageProps {
   user: User;
@@ -333,6 +335,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const hasActiveFilter = selectedSubject !== 'Hamısı' || selectedContentType !== 'all';
 
   const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [watchingId, setWatchingId] = useState<string | null>(null);
+  const [pendingReelId, setPendingReelId] = useState<string | null>(null);
+  const browseRef = React.useRef<HTMLDivElement | null>(null);
   const [slideIndex, setSlideIndex] = useState<number>(0);
   const [slideByItemId, setSlideByItemId] = useState<Record<string, number>>({});
   const feedContainerRef = React.useRef<HTMLDivElement | null>(null);
@@ -350,10 +355,73 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [formDuration, setFormDuration] = useState<string>('01:00');
   const [formSummary, setFormSummary] = useState<string>('');
   const [formLinkedTestId, setFormLinkedTestId] = useState<string>('');
+  const [formLinkedQuestionId, setFormLinkedQuestionId] = useState<string>('');
+  const [formLinkedTestQuestions, setFormLinkedTestQuestions] = useState<any[]>([]);
   const [formVideoLink, setFormVideoLink] = useState<string>('');
   const [formVideoFile, setFormVideoFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string>('');
+
+  // Quick "Videonu sualın həll izahı kimi işarələ" modal state
+  const [linkTargetMedia, setLinkTargetMedia] = useState<MediaFeedItem | null>(null);
+  const [quickLinkTestId, setQuickLinkTestId] = useState<string>('');
+  const [quickLinkQuestions, setQuickLinkQuestions] = useState<any[]>([]);
+  const [quickLinkQuestionId, setQuickLinkQuestionId] = useState<string>('');
+  const [quickLinking, setQuickLinking] = useState<boolean>(false);
+  const [linkToast, setLinkToast] = useState<string>('');
+
+  useEffect(() => {
+    if (!formLinkedTestId) {
+      setFormLinkedTestQuestions([]);
+      setFormLinkedQuestionId('');
+      return;
+    }
+    api
+      .getTestById(formLinkedTestId)
+      .then((t) => {
+        setFormLinkedTestQuestions(Array.isArray(t?.questions) ? t.questions : []);
+        setFormLinkedQuestionId('');
+      })
+      .catch(() => setFormLinkedTestQuestions([]));
+  }, [formLinkedTestId]);
+
+  useEffect(() => {
+    if (!quickLinkTestId) {
+      setQuickLinkQuestions([]);
+      setQuickLinkQuestionId('');
+      return;
+    }
+    api
+      .getTestById(quickLinkTestId)
+      .then((t) => {
+        setQuickLinkQuestions(Array.isArray(t?.questions) ? t.questions : []);
+        setQuickLinkQuestionId('');
+      })
+      .catch(() => setQuickLinkQuestions([]));
+  }, [quickLinkTestId]);
+
+  const handleConfirmQuickLink = async () => {
+    if (!linkTargetMedia || !quickLinkQuestionId) return;
+    setQuickLinking(true);
+    try {
+      const targetUrl = linkTargetMedia.video_url || `edunex-media://${linkTargetMedia.id}`;
+      await api.linkQuestionExplanationVideo(
+        quickLinkQuestionId,
+        targetUrl,
+        linkTargetMedia.summary || `Video izah: ${linkTargetMedia.title}`
+      );
+      const qIdx = quickLinkQuestions.findIndex((q) => q.id === quickLinkQuestionId);
+      setLinkToast(`Video Sual #${qIdx >= 0 ? qIdx + 1 : ''} üçün həll izahı kimi bağlandı.`);
+      setTimeout(() => setLinkToast(''), 3500);
+      setLinkTargetMedia(null);
+      setQuickLinkTestId('');
+      setQuickLinkQuestionId('');
+    } catch (err) {
+      console.error('Quick link failed:', err);
+    } finally {
+      setQuickLinking(false);
+    }
+  };
 
   const loadFeed = useCallback(async () => {
     try {
@@ -434,7 +502,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (showUploadModal) return;
+      if (showUploadModal || selectedFormat !== 'reel') return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowUp') {
@@ -447,7 +515,40 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goPrevItem, goNextItem, showUploadModal]);
+  }, [goPrevItem, goNextItem, showUploadModal, selectedFormat]);
+
+  // Rəfdən klikləndikdə həmin reel-ə keç
+  useEffect(() => {
+    if (!pendingReelId || selectedFormat !== 'reel') return;
+    const idx = filteredItems.findIndex((it) => it.id === pendingReelId);
+    if (idx < 0) return;
+    const t = window.setTimeout(() => {
+      const el = feedContainerRef.current?.querySelector(`[data-reel-index="${idx}"]`) as HTMLElement | null;
+      el?.scrollIntoView({ block: 'start' });
+      setActiveIndex(idx);
+      setPendingReelId(null);
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [pendingReelId, selectedFormat, filteredItems]);
+
+  // Sürüşdürəndə ekranın ortasındakı reel aktiv olur (avtomatik oynatma üçün)
+  useEffect(() => {
+    const root = feedContainerRef.current;
+    if (!root) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting && e.intersectionRatio >= 0.6) {
+            const idx = Number((e.target as HTMLElement).dataset.reelIndex);
+            if (!Number.isNaN(idx)) setActiveIndex(idx);
+          }
+        });
+      },
+      { root, threshold: [0.6] },
+    );
+    root.querySelectorAll('[data-reel-index]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [filteredItems]);
 
   const toggleLike = async (item: MediaFeedItem) => {
     const wasLiked = interactionState.likedIds.includes(item.id);
@@ -564,6 +665,18 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         setSelectedContentType('all');
         setSelectedSubject('Hamısı');
         setActiveIndex(0);
+
+        // Əgər konkret sual seçilibsə, videonu həmin sualın həll izahı kimi işarələ
+        if (formLinkedQuestionId) {
+          const targetUrl = finalVideoUrl || `edunex-media://${res.item.id}`;
+          await api.linkQuestionExplanationVideo(
+            formLinkedQuestionId,
+            targetUrl,
+            rawLines.join(' ') || formTitle.trim()
+          );
+          setLinkToast('Video seçilmiş sualın həll izahı kimi bağlandı.');
+          setTimeout(() => setLinkToast(''), 3500);
+        }
       }
 
       setShowUploadModal(false);
@@ -572,6 +685,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       setFormVideoLink('');
       setFormVideoFile(null);
       setFormLinkedTestId('');
+      setFormLinkedQuestionId('');
     } catch (err: any) {
       setUploadError(err?.message || 'Yükləmə zamanı xəta baş verdi.');
     } finally {
@@ -598,7 +712,68 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     };
   };
 
-  const isLandscapeView = selectedFormat === 'long_video';
+  // "Reels" — TikTok lenti; "Video dərs" və "Hamısı" — YouTube üslubu (şəbəkə + izləmə səhifəsi)
+  const isLandscapeView = selectedFormat !== 'reel';
+  const reelItems = filteredItems.filter((it) => it.format === 'reel');
+  const videoItems = filteredItems.filter((it) => it.format !== 'reel');
+  const watchingItem = watchingId ? allItems.find((it) => it.id === watchingId) || null : null;
+  const openReel = (it: MediaFeedItem) => {
+    setPendingReelId(it.id);
+    setWatchingId(null);
+    setSelectedFormat('reel');
+  };
+  const openVideo = (it: MediaFeedItem) => {
+    if (it.format === 'reel') return openReel(it);
+    setWatchingId(it.id);
+    browseRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const browseView = (
+    <div ref={browseRef} className="w-full flex-1 min-h-0 overflow-y-auto">
+      <div className="mx-auto w-full max-w-[1600px] px-1 sm:px-2 pb-10 flex flex-col gap-5">
+        {watchingItem ? (
+          (() => {
+            const liked = interactionState.likedIds.includes(watchingItem.id);
+            const canStart = Boolean((watchingItem.linked_share_code || watchingItem.linked_test_id) && onStartTest);
+            return (
+              <WatchView
+                item={watchingItem}
+                related={videoItems.filter((v) => v.id !== watchingItem.id)}
+                embedUrl={getYouTubeEmbedUrl(watchingItem.video_url)}
+                liked={liked}
+                saved={interactionState.savedIds.includes(watchingItem.id)}
+                likes={watchingItem.likes_count + (watchingItem.source !== 'media' && liked ? 1 : 0)}
+                copied={copiedId === watchingItem.id}
+                onBack={() => setWatchingId(null)}
+                onOpen={openVideo}
+                onLike={() => toggleLike(watchingItem)}
+                onSave={() => toggleSave(watchingItem.id)}
+                onShare={() => handleShare(watchingItem)}
+                onOpenTeacher={() => onOpenTeacherProfile?.({ id: watchingItem.teacher_id, name: watchingItem.teacher_name })}
+                onStartTest={canStart ? () => onStartTest!(watchingItem.linked_share_code || watchingItem.linked_test_id || '') : undefined}
+              />
+            );
+          })()
+        ) : (
+          <>
+            {selectedFormat === 'all' && <ShortsShelf items={reelItems} onOpen={openReel} />}
+            {videoItems.length > 0 ? (
+              <section className="glass-card p-5 sm:p-6 flex flex-col gap-4">
+                {selectedFormat === 'all' && (
+                  <h2 className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                    <span className="size-8 rounded-xl bg-[#EAF2FF] dark:bg-white/10 text-[#2F6BEA] dark:text-[#8DB6FF] grid place-items-center"><Play className="size-4" /></span>
+                    Video dərslər
+                  </h2>
+                )}
+                <VideoGrid items={videoItems} onOpen={openVideo} />
+              </section>
+            ) : (
+              <p className="py-16 text-center text-sm text-slate-500">{loadingFeed ? 'Yüklənir…' : 'Bu filtr üzrə video dərs tapılmadı.'}</p>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div className="relative w-full h-[calc(100vh-64px)] overflow-hidden flex flex-col items-center justify-center px-3 sm:px-6 py-2 select-none">
@@ -608,12 +783,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       <div
         className={
           isLandscapeView
-            ? 'relative z-30 w-full max-w-3xl mb-2.5 px-1 flex items-center justify-between shrink-0'
-            : 'absolute top-5 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-24px)] max-w-[390px] px-4 flex items-center justify-between pointer-events-none'
+            ? 'glass-card !rounded-full relative z-30 w-full max-w-[1600px] mb-5 p-1.5 flex items-center justify-between shrink-0'
+            : 'absolute top-11 left-1/2 -translate-x-1/2 md:-translate-x-[calc(50%+30px)] z-30 w-[calc(100%-24px)] max-w-[min(390px,calc((100vh-88px)*9/16))] px-4 flex items-center justify-between pointer-events-none'
         }
       >
         {/* Yığcam mətn tabları */}
-        <div className="flex items-center gap-3.5 pointer-events-auto">
+        <div className={`flex items-center pointer-events-auto ${isLandscapeView ? 'gap-1' : 'gap-3.5'}`}>
           {(
             [
               { id: 'all', label: 'Hamısı' },
@@ -626,19 +801,22 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               <button
                 key={fmt.id}
                 type="button"
-                onClick={() => setSelectedFormat(fmt.id)}
-                className={`relative pb-1.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+                onClick={() => {
+                  setWatchingId(null);
+                  setSelectedFormat(fmt.id);
+                }}
+                className={`relative font-medium transition-colors cursor-pointer ${
                   isLandscapeView
                     ? active
-                      ? 'text-slate-900 dark:text-white'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'h-9 px-4 rounded-full text-sm font-semibold brand-grad text-white shadow-[0_10px_20px_-12px_rgba(62,123,250,0.9)]'
+                      : 'h-9 px-4 rounded-full text-sm text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10'
                     : active
                       ? 'text-white drop-shadow'
                       : 'text-white/65 hover:text-white drop-shadow'
                 }`}
               >
                 {fmt.label}
-                {active && (
+                {active && !isLandscapeView && (
                   <span
                     className={`absolute left-0 right-0 bottom-0 h-[2px] rounded-full ${
                       isLandscapeView ? 'bg-[#155EEF] dark:bg-blue-400' : 'bg-white'
@@ -651,15 +829,15 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         </div>
 
         {/* Sağ yuxarı: Kiçik uyğunlaşdırılmış Filtr və + ikon düymələri */}
-        <div className="flex items-center gap-1.5 pointer-events-auto relative">
+        <div className={`flex items-center pointer-events-auto relative ${isLandscapeView ? 'gap-2 pr-0.5' : 'gap-1.5'}`}>
           <button
             type="button"
             onClick={() => setShowFilterMenu((v) => !v)}
-            className={`relative w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+            className={`relative rounded-full border flex items-center justify-center gap-2 transition-colors cursor-pointer ${
               isLandscapeView
                 ? showFilterMenu || hasActiveFilter
-                  ? 'bg-[#155EEF] text-white border-[#155EEF]'
-                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'h-9 px-4 bg-[#EAF2FF] dark:bg-white/10 text-[#2F6BEA] dark:text-[#8DB6FF] border-transparent text-sm font-semibold'
+                  : 'h-9 px-4 bg-white/80 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-transparent hover:bg-white dark:hover:bg-white/10 text-sm font-semibold'
                 : 'border-white/20'
             }`}
             style={
@@ -675,6 +853,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
             title="Filtr"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
+            {isLandscapeView && <span>Filtr</span>}
             {hasActiveFilter && (
               <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#155EEF] ring-2 ring-white" />
             )}
@@ -687,16 +866,20 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 setShowFilterMenu(false);
                 setShowUploadModal(true);
               }}
-              className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center transition-colors cursor-pointer hover:opacity-90"
-              style={{
-                backgroundColor: 'rgba(21, 94, 239, 0.85)',
-                color: '#FFFFFF',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-              }}
+              className={
+                isLandscapeView
+                  ? 'h-9 px-4 rounded-full brand-grad text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-[0_10px_20px_-12px_rgba(62,123,250,0.9)] active:scale-[.975] transition-transform duration-150'
+                  : 'w-8 h-8 rounded-full border border-white/20 flex items-center justify-center transition-colors cursor-pointer hover:opacity-90'
+              }
+              style={
+                isLandscapeView
+                  ? undefined
+                  : { backgroundColor: 'rgba(62, 123, 250, 0.85)', color: '#FFFFFF', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)' }
+              }
               title="Video paylaş"
             >
               <Plus className="w-4 h-4" />
+              {isLandscapeView && <span>Video paylaş</span>}
             </button>
           )}
 
@@ -812,7 +995,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       {/* ================================================================== */}
       {/* 2. TAM EKRAN MİNİMAL REELS LENTİ (Referans üslubu)                 */}
       {/* ================================================================== */}
-      {loadingFeed && allItems.length === 0 ? (
+      {isLandscapeView ? browseView : loadingFeed && allItems.length === 0 ? (
         <div className="w-full max-w-[390px] h-[min(calc(100vh-88px),720px)] rounded-[28px] bg-slate-900 border border-slate-800 flex items-center justify-center text-xs text-slate-400">
           Yüklənir...
         </div>
@@ -838,320 +1021,73 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       ) : (
         <div
           ref={feedContainerRef}
-          className="w-full h-full overflow-y-auto snap-y snap-mandatory scroll-smooth flex flex-col items-center gap-5 scrollbar-none"
+          className="reels-feed w-full h-full overflow-y-auto snap-y snap-mandatory overscroll-contain"
         >
           {filteredItems.map((item, idx) => {
             const itemLiked = interactionState.likedIds.includes(item.id);
             const itemSaved = interactionState.savedIds.includes(item.id);
             const itemLikes = item.likes_count + (item.source !== 'media' && itemLiked ? 1 : 0);
-            const itemSlides =
-              item.slides?.length > 0
-                ? item.slides
-                : [{ title: item.subject, formula: '', body: item.summary || item.title }];
-            const curSlideIdx = slideByItemId[item.id] ?? 0;
-            const curSlide = itemSlides[curSlideIdx] || itemSlides[0];
-            const itemYtEmbed = getYouTubeEmbedUrl(item.video_url);
-            const isLong = item.format === 'long_video' && selectedFormat === 'long_video';
-
+            const canStart = Boolean((item.linked_share_code || item.linked_test_id) && onStartTest);
             return (
               <article
                 key={item.id}
-                className="snap-start snap-always shrink-0 w-full h-full flex items-center justify-center relative"
+                data-reel-index={idx}
+                className="snap-start snap-always shrink-0 w-full h-full flex items-center justify-center py-3"
               >
-                <div
-                  className={
-                    isLong
-                      ? 'relative w-full max-w-3xl h-[min(calc(100vh-92px),540px)] rounded-[28px] overflow-hidden bg-slate-950 border border-slate-800/80 shadow-xl'
-                      : 'relative w-full max-w-[390px] h-[min(calc(100vh-88px),740px)] rounded-[28px] overflow-hidden bg-slate-950 border border-slate-800/80 shadow-xl'
+                <ReelItem
+                  item={item}
+                  active={idx === activeIndex}
+                  landscape={false}
+                  embedUrl={getYouTubeEmbedUrl(item.video_url)}
+                  liked={itemLiked}
+                  saved={itemSaved}
+                  likes={itemLikes}
+                  copied={copiedId === item.id}
+                  muted={isMuted}
+                  onToggleMute={() => setIsMuted((m) => !m)}
+                  onLike={() => toggleLike(item)}
+                  onSave={() => toggleSave(item.id)}
+                  onShare={() => handleShare(item)}
+                  onOpenTeacher={() => onOpenTeacherProfile?.({ id: item.teacher_id, name: item.teacher_name })}
+                  onStartTest={canStart ? () => onStartTest!(item.linked_share_code || item.linked_test_id || '') : undefined}
+                  onLinkQuestion={
+                    isTeacherOrAdmin && teacherTests.length > 0
+                      ? () => {
+                          setLinkTargetMedia(item);
+                          setQuickLinkTestId(item.linked_test_id || '');
+                        }
+                      : undefined
                   }
-                >
-                  {/* Video / YouTube / Slayd Məzmunu */}
-                  {itemYtEmbed ? (
-                    <iframe
-                      src={itemYtEmbed}
-                      title={item.title}
-                      className="w-full h-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  ) : item.video_url ? (
-                    <div className="relative w-full h-full bg-slate-950">
-                      <video
-                        src={item.video_url}
-                        controls
-                        playsInline
-                        loop
-                        muted={isMuted}
-                        className="w-full h-full object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setIsMuted(!isMuted)}
-                        className="absolute top-14 right-3 z-20 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center cursor-pointer"
-                        title={isMuted ? 'Səsi aç' : 'Səsi bağla'}
-                      >
-                        {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  ) : (
-                    /* İmmersiv Təmiz Slayd Pleyeri (Üst overlay üçün top padding ilə) */
-                    <div className="w-full h-full bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 text-white px-5 pt-16 pb-28 pr-16 flex flex-col justify-center relative">
-                      <div className="flex items-center gap-1.5 mb-3">
-                        <span className="px-2 py-0.5 rounded-md bg-white/10 text-[11px] font-medium text-white/90">
-                          {item.subject}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-white/5 text-[11px] text-slate-300">
-                          {item.grade}
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/5 text-[11px] text-slate-300 tabular-nums ml-auto">
-                          <Clock className="w-3 h-3" />
-                          {item.duration_label}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-col gap-3">
-                        <span className="text-xs font-medium text-sky-400">
-                          {curSlide.title} ({curSlideIdx + 1}/{itemSlides.length})
-                        </span>
-
-                        {curSlide.formula && (
-                          <div className="p-3.5 rounded-2xl bg-white/[0.07] border border-white/10 font-mono text-xs sm:text-sm text-white break-words">
-                            {curSlide.formula}
-                          </div>
-                        )}
-
-                        <p className="text-sm text-slate-200 leading-relaxed">
-                          {curSlide.body}
-                        </p>
-
-                        {itemSlides.length > 1 && (
-                          <div className="flex items-center justify-between pt-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSlideByItemId((prev) => ({
-                                  ...prev,
-                                  [item.id]: curSlideIdx > 0 ? curSlideIdx - 1 : itemSlides.length - 1,
-                                }))
-                              }
-                              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
-                              title="Əvvəlki slayd"
-                            >
-                              <ChevronLeft className="w-4 h-4" />
-                            </button>
-
-                            <div className="flex items-center gap-1.5">
-                              {itemSlides.map((_, sIdx) => (
-                                <button
-                                  key={sIdx}
-                                  type="button"
-                                  onClick={() =>
-                                    setSlideByItemId((prev) => ({ ...prev, [item.id]: sIdx }))
-                                  }
-                                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                    sIdx === curSlideIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/30'
-                                  }`}
-                                  aria-label={`Slayd ${sIdx + 1}`}
-                                />
-                              ))}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSlideByItemId((prev) => ({
-                                  ...prev,
-                                  [item.id]: curSlideIdx < itemSlides.length - 1 ? curSlideIdx + 1 : 0,
-                                }))
-                              }
-                              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
-                              title="Növbəti slayd"
-                            >
-                              <ChevronRight className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ========================================================== */}
-                  {/* SAĞ KƏNAR DAXİLİ ƏMƏLİYYAT ZOLAĞI (Avatar, Bəyən, Paylaş)  */}
-                  {/* ========================================================== */}
-                  <div className="absolute right-3 bottom-24 z-20 flex flex-col items-center gap-3.5">
-                    {/* Müəllim Avatarı (Kliklənən) */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenTeacherProfile?.({
-                          id: item.teacher_id,
-                          name: item.teacher_name,
-                        })
-                      }
-                      className="relative group cursor-pointer"
-                      title={`${item.teacher_name} — profil`}
-                    >
-                      <img
-                        src={getDefaultAvatarForRole('teacher')}
-                        alt={item.teacher_name}
-                        className="w-10 h-10 rounded-full object-cover border-2 border-white/90 bg-slate-800 shadow-md group-hover:scale-105 transition-transform"
-                      />
-                    </button>
-
-                    {/* Bəyən */}
-                    <button
-                      type="button"
-                      onClick={() => toggleLike(item)}
-                      className="flex flex-col items-center gap-1 text-white cursor-pointer group"
-                      title="Bəyən"
-                    >
-                      <span
-                        className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center transition-colors ${
-                          itemLiked
-                            ? 'bg-rose-500 text-white'
-                            : 'bg-black/40 group-hover:bg-black/60 text-white'
-                        }`}
-                      >
-                        <Heart className={`w-5 h-5 ${itemLiked ? 'fill-white' : ''}`} />
-                      </span>
-                      <span className="text-[11px] font-medium text-white/90 tabular-nums drop-shadow">
-                        {itemLikes.toLocaleString('az-AZ')}
-                      </span>
-                    </button>
-
-                    {/* Yadda saxla */}
-                    <button
-                      type="button"
-                      onClick={() => toggleSave(item.id)}
-                      className="flex flex-col items-center gap-1 text-white cursor-pointer group"
-                      title="Yadda saxla"
-                    >
-                      <span
-                        className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center transition-colors ${
-                          itemSaved
-                            ? 'bg-[#155EEF] text-white'
-                            : 'bg-black/40 group-hover:bg-black/60 text-white'
-                        }`}
-                      >
-                        <Bookmark className={`w-5 h-5 ${itemSaved ? 'fill-white' : ''}`} />
-                      </span>
-                    </button>
-
-                    {/* Paylaş */}
-                    <button
-                      type="button"
-                      onClick={() => handleShare(item)}
-                      className="flex flex-col items-center gap-1 text-white cursor-pointer group"
-                      title="Paylaş"
-                    >
-                      <span className="w-10 h-10 rounded-full bg-black/40 group-hover:bg-black/60 backdrop-blur-md flex items-center justify-center transition-colors">
-                        {copiedId === item.id ? (
-                          <Check className="w-5 h-5 text-emerald-400" />
-                        ) : (
-                          <Share2 className="w-5 h-5" />
-                        )}
-                      </span>
-                      <span className="text-[10px] font-medium text-white/85 drop-shadow">
-                        Paylaş
-                      </span>
-                    </button>
-
-                    {/* Sil (yalnız müəllif / admin) */}
-                    {item.can_delete && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMedia(item)}
-                        className="w-9 h-9 rounded-full bg-black/45 hover:bg-rose-600 text-rose-300 hover:text-white backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
-                        title="Sil"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* ========================================================== */}
-                  {/* ALT ŞƏFFAF KART (Referansdakı kimi başlıq, müəllim və >)   */}
-                  {/* ========================================================== */}
-                  <div className="absolute left-3 right-3 bottom-3 z-20 rounded-2xl bg-black/55 backdrop-blur-md border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenTeacherProfile?.({
-                            id: item.teacher_id,
-                            name: item.teacher_name,
-                          })
-                        }
-                        className="text-[11px] font-medium text-white/80 hover:text-white hover:underline cursor-pointer block truncate text-left"
-                      >
-                        {item.teacher_name} · {item.subject} · {item.grade}
-                      </button>
-                      <h2
-                        className="text-xs sm:text-[13px] font-semibold leading-snug line-clamp-2 mt-0.5"
-                        style={{ color: '#FFFFFF' }}
-                      >
-                        {item.title}
-                      </h2>
-                    </div>
-
-                    {(item.linked_share_code || item.linked_test_id) && onStartTest ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onStartTest(item.linked_share_code || item.linked_test_id || '')
-                        }
-                        className="h-8 px-3 rounded-xl bg-[#155EEF] hover:bg-[#1249C4] text-white text-[11px] font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                      >
-                        <Play className="w-3 h-3 fill-white" />
-                        <span>Testə keç</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenTeacherProfile?.({
-                            id: item.teacher_id,
-                            name: item.teacher_name,
-                          })
-                        }
-                        className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-                        title="Müəllimin profilinə bax"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Desktop üçün sağ kənarda incə yuxarı/aşağı keçid (kartın mərkəzini pozmadan) */}
-                <div className="hidden md:flex flex-col items-center gap-2 absolute right-4 lg:right-8 top-1/2 -translate-y-1/2">
-                  <button
-                    type="button"
-                    disabled={idx === 0}
-                    onClick={() => scrollToFeedItem(idx - 1)}
-                    className="w-9 h-9 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#155EEF] disabled:opacity-30 flex items-center justify-center cursor-pointer transition-colors"
-                    title="Əvvəlki video"
-                  >
-                    <ChevronUp className="w-4 h-4" />
-                  </button>
-                  <span className="text-[11px] font-medium text-slate-400 tabular-nums">
-                    {idx + 1}/{filteredItems.length}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={idx === filteredItems.length - 1}
-                    onClick={() => scrollToFeedItem(idx + 1)}
-                    className="w-9 h-9 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#155EEF] disabled:opacity-30 flex items-center justify-center cursor-pointer transition-colors"
-                    title="Növbəti video"
-                  >
-                    <ChevronDown className="w-4 h-4" />
-                  </button>
-                </div>
+                  onDelete={item.can_delete ? () => handleDeleteMedia(item) : undefined}
+                />
               </article>
             );
           })}
         </div>
       )}
+
+      {!isLandscapeView && filteredItems.length > 1 && (
+        <div className="hidden lg:flex flex-col items-center gap-2 absolute right-6 top-1/2 -translate-y-1/2 z-30">
+          <button
+            type="button"
+            onClick={goPrevItem}
+            className="size-10 rounded-full bg-white dark:bg-slate-900 border border-[#E6EFFA] dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#1677FF] grid place-items-center cursor-pointer transition-colors"
+            aria-label="Əvvəlki video"
+          >
+            <ChevronUp className="size-5" />
+          </button>
+          <span className="text-[11px] font-semibold text-slate-400 tabular-nums">{activeIndex + 1}/{filteredItems.length}</span>
+          <button
+            type="button"
+            onClick={goNextItem}
+            className="size-10 rounded-full bg-white dark:bg-slate-900 border border-[#E6EFFA] dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#1677FF] grid place-items-center cursor-pointer transition-colors"
+            aria-label="Növbəti video"
+          >
+            <ChevronDown className="size-5" />
+          </button>
+        </div>
+      )}
+      <style>{REEL_STYLES}</style>
 
       {/* ================================================================== */}
       {/* 3. YENİ VIDEO / REEL PAYLAŞMA MODALI (Müəllim / Admin)             */}
@@ -1313,22 +1249,44 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
 
               {teacherTests.length > 0 && (
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Əlaqəli Test / Quiz (istəyə bağlı)
-                  </label>
-                  <select
-                    value={formLinkedTestId}
-                    onChange={(e) => setFormLinkedTestId(e.target.value)}
-                    className="atroq-input text-xs"
-                  >
-                    <option value="">Test seçilməyib</option>
-                    {teacherTests.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.title} ({t.subject})
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-2">
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Əlaqəli Test / Quiz (istəyə bağlı)
+                    </label>
+                    <select
+                      value={formLinkedTestId}
+                      onChange={(e) => setFormLinkedTestId(e.target.value)}
+                      className="atroq-input text-xs"
+                    >
+                      <option value="">Test seçilməyib</option>
+                      {teacherTests.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.title} ({t.subject})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {formLinkedTestId && formLinkedTestQuestions.length > 0 && (
+                    <div>
+                      <label className="text-xs font-bold text-emerald-700 dark:text-emerald-300 block mb-1">
+                        Həll izahı olduğu sualı işarələ (istəyə bağlı)
+                      </label>
+                      <select
+                        value={formLinkedQuestionId}
+                        onChange={(e) => setFormLinkedQuestionId(e.target.value)}
+                        className="atroq-input text-xs"
+                      >
+                        <option value="">Konkret sual seçilməyib (bütün testə bağlıdır)</option>
+                        {formLinkedTestQuestions.map((q, idx) => (
+                          <option key={q.id} value={q.id}>
+                            Sual #{idx + 1} — {String(q.question_text || '').replace(/<[^>]+>/g, '').slice(0, 65)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1398,6 +1356,100 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Videonu Sualın Həll İzahı Kimi Bağla Modalı */}
+      {linkTargetMedia && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Videonu sualın həll izahı kimi işarələ
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                  {linkTargetMedia.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLinkTargetMedia(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Test seçin
+                </label>
+                <select
+                  value={quickLinkTestId}
+                  onChange={(e) => setQuickLinkTestId(e.target.value)}
+                  className="atroq-input text-xs"
+                >
+                  <option value="">Test seçin...</option>
+                  {teacherTests.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title} ({t.subject})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {quickLinkTestId && (
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                    Sualı seçin
+                  </label>
+                  {quickLinkQuestions.length === 0 ? (
+                    <div className="text-xs text-slate-400 py-2">Bu testdə sual tapılmadı.</div>
+                  ) : (
+                    <select
+                      value={quickLinkQuestionId}
+                      onChange={(e) => setQuickLinkQuestionId(e.target.value)}
+                      className="atroq-input text-xs"
+                    >
+                      <option value="">Sual seçin...</option>
+                      {quickLinkQuestions.map((q, idx) => (
+                        <option key={q.id} value={q.id}>
+                          Sual #{idx + 1} — {String(q.question_text || '').replace(/<[^>]+>/g, '').slice(0, 70)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setLinkTargetMedia(null)}
+                className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer"
+              >
+                Ləğv et
+              </button>
+              <button
+                type="button"
+                disabled={!quickLinkQuestionId || quickLinking}
+                onClick={handleConfirmQuickLink}
+                className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {quickLinking ? 'Bağlanır...' : 'Həll izahı kimi bağla'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast bildirişi */}
+      {linkToast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold shadow-lg">
+          {linkToast}
         </div>
       )}
     </div>

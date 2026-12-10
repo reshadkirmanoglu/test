@@ -1,5 +1,5 @@
 // src/lib/i18n.ts
-// ATROQ Education - Multi-language (AZ, EN, RU) Translation Dictionary & Helper
+// Bilora - Multi-language (AZ, EN, RU) Translation Dictionary & Helper
 
 export type Language = 'az' | 'en' | 'ru';
 
@@ -172,7 +172,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     regionalStatsTitle: 'Regional Statistika (NMR)',
     regionalStatsDesc: 'Naxçıvan Muxtar Respublikasının bütün rayon və məktəbləri üzrə akademik reytinq',
     aboutTitle: 'Haqqında',
-    aboutDesc: 'ATROQ Education təqdimatı, sistem imkanları və rəsmi loqo',
+    aboutDesc: 'Bilora təqdimatı, sistem imkanları və rəsmi loqo',
     archiveTitle: 'Arxiv',
     archiveDesc: 'Saxlanılmış köhnə sınaqlar, fənn materialları və sənədlər',
     settingsTitle: 'Parametrlər',
@@ -199,7 +199,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     profileDesc: 'Şagird profili, təhsil aldığı məktəb və sinif məlumatları',
 
     welcome: 'Xoş gəlmisiniz',
-    welcomeSubtitle: 'ATROQ Education ilə Buraxılış, Blok və Lisey sınaqlarını süni intellektlə saniyələr ərzində hazırlayın, A4 formatında PDF sual kitabçası çıxarın və şagirdlərin nəticələrini real vaxtda izləyin.',
+    welcomeSubtitle: 'Bilora ilə Buraxılış, Blok və Lisey sınaqlarını süni intellektlə saniyələr ərzində hazırlayın, A4 formatında PDF sual kitabçası çıxarın və şagirdlərin nəticələrini real vaxtda izləyin.',
     kpiPublishedTests: 'Yayımlanan Testlər',
     kpiQuestionBank: 'Sual Bankı',
     kpiStudentSessions: 'Şagird Sessiyaları',
@@ -218,7 +218,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     hubResultsDesc: 'İmtahan balları, faizləri, statistik təhlil və jurnallar',
     hubRegionalTitle: 'Regional Statistika (NMR)',
     hubRegionalDesc: 'Naxçıvan Muxtar Respublikası üzrə rayon və məktəblərin akademik reytinqi',
-    hubAboutTitle: 'ATROQ Haqqında',
+    hubAboutTitle: 'Bilora Haqqında',
     hubAboutDesc: 'Platformanın imkanları, rəsmi loqo və müəllif heyəti',
     recentTests: 'Son Testlərim',
     recentSubmissions: 'Son İmtahan Nəticələri',
@@ -286,7 +286,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     regionalStatsTitle: 'Regional Statistics (NMR)',
     regionalStatsDesc: 'Academic ranking across all districts and schools of Nakhchivan AR',
     aboutTitle: 'About Platform',
-    aboutDesc: 'ATROQ Education presentation, system capabilities and official logo',
+    aboutDesc: 'Bilora presentation, system capabilities and official logo',
     archiveTitle: 'Archive',
     archiveDesc: 'Archived past exams, subject materials, and curriculum documents',
     settingsTitle: 'Settings',
@@ -332,7 +332,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     hubResultsDesc: 'Exam scores, percentages, statistical analytics, and gradebooks',
     hubRegionalTitle: 'Regional Statistics (NMR)',
     hubRegionalDesc: 'Academic ranking of districts and schools in Nakhchivan AR',
-    hubAboutTitle: 'About ATROQ',
+    hubAboutTitle: 'About Bilora',
     hubAboutDesc: 'Platform capabilities, official branding and creative team',
     recentTests: 'Recent Tests',
     recentSubmissions: 'Recent Exam Submissions',
@@ -400,7 +400,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     regionalStatsTitle: 'Региональная статистика (НМР)',
     regionalStatsDesc: 'Академический рейтинг районов и школ Нахчыванской Автономной Республики',
     aboutTitle: 'О платформе',
-    aboutDesc: 'Презентация платформы ATROQ Education, возможности системы и официальный логотип',
+    aboutDesc: 'Презентация платформы Bilora, возможности системы и официальный логотип',
     archiveTitle: 'Архив',
     archiveDesc: 'Сохранённые прошлые тесты, учебные материалы и документы',
     settingsTitle: 'Настройки',
@@ -446,7 +446,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     hubResultsDesc: 'Баллы за экзамены, проценты, статистический анализ и журналы',
     hubRegionalTitle: 'Региональная статистика (НМР)',
     hubRegionalDesc: 'Академический рейтинг районов и школ Нахчыванской АР',
-    hubAboutTitle: 'Об ATROQ',
+    hubAboutTitle: 'Об Bilora',
     hubAboutDesc: 'Возможности платформы, официальный бренд и авторский состав',
     recentTests: 'Мои недавние тесты',
     recentSubmissions: 'Недавние сдачи экзаменов',

@@ -1,5 +1,5 @@
 // src/lib/multiSubjectAnalytics.ts
-// EDUNEX Çoxfənli Test Nəticələrinin Hesablanması və Analitikası
+// Bilora Çoxfənli Test Nəticələrinin Hesablanması və Analitikası
 import { Question, QuestionOption } from '../types';
 import { evaluateMatchingQuestion } from './matchingUtils';
 

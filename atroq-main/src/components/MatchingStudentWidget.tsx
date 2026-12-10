@@ -89,14 +89,12 @@ export const MatchingStudentWidget: React.FC<MatchingStudentWidgetProps> = ({
   return (
     <div className="flex flex-col gap-3 pt-1">
       {/* Instruction Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-sky-50/90 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/70">
-        <div className="flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-          <MousePointerClick className="w-4 h-4 text-[#007AFF] dark:text-sky-400 shrink-0" />
-          <span>
-            Kompüterdə sağdakı cavabı sol tərəfə <strong>sürüşdürün</strong>, telefonda isə əvvəl sol anlayışa, sonra sağ cavaba <strong>toxunun</strong>.
-          </span>
-        </div>
-        <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-[11px] font-extrabold text-[#007AFF] dark:text-sky-300 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-500 dark:text-slate-400">
+        <span className="flex items-center gap-1.5">
+          <MousePointerClick className="w-4 h-4 shrink-0" />
+          Cavabı sürüşdür və ya əvvəl sola, sonra sağa toxun.
+        </span>
+        <span className="font-semibold text-[#1677FF] dark:text-[#60A9FF] tabular-nums shrink-0">
           {matchedCount} / {leftItems.length} birləşdirilib
         </span>
       </div>
@@ -105,8 +103,8 @@ export const MatchingStudentWidget: React.FC<MatchingStudentWidgetProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {/* LEFT COLUMN: Concepts + Drop / Tap Targets */}
         <div className="flex flex-col gap-2.5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
-            Sol Sütun — Anlayışlar
+          <div className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 px-1">
+            Anlayışlar
           </div>
           {leftItems.map((left, idx) => {
             const assignedRightId = studentMap[left.id];
@@ -134,41 +132,37 @@ export const MatchingStudentWidget: React.FC<MatchingStudentWidgetProps> = ({
                   }
                   setDraggedRightId(null);
                 }}
-                className={`p-3 rounded-2xl border transition-all cursor-pointer select-none flex flex-col gap-2 ${
-                  isDragOver
-                    ? 'bg-sky-50 dark:bg-sky-950/60 border-[#007AFF] ring-2 ring-[#007AFF]/30 scale-[1.01]'
-                    : isSelected
-                      ? 'bg-sky-50/90 dark:bg-sky-950/50 border-[#007AFF] ring-2 ring-[#007AFF]/30 shadow-xs'
-                      : assignedInfo
-                        ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-500/70 dark:border-emerald-600'
-                        : 'bg-white dark:bg-slate-800/80 border-slate-200/90 dark:border-slate-700 hover:border-[#007AFF]/50'
+                className={`p-3.5 rounded-2xl border transition-[background-color,border-color,box-shadow] cursor-pointer select-none flex flex-col gap-2 ${
+                  isDragOver || isSelected
+                    ? 'bg-[#EAF3FF] dark:bg-[#1677FF]/15 border-[#1677FF] ring-4 ring-[#1677FF]/10'
+                    : assignedInfo
+                      ? 'bg-[#F8FBFF] dark:bg-white/5 border-[#1677FF]/40'
+                      : 'bg-white dark:bg-transparent border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] hover:border-[#1677FF]/50'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
                   <span
-                    className={`w-6 h-6 rounded-lg text-xs font-black flex items-center justify-center shrink-0 mt-0.5 ${
-                      assignedInfo
-                        ? 'bg-emerald-600 text-white'
-                        : isSelected
-                          ? 'bg-[#007AFF] text-white'
-                          : 'bg-indigo-600 text-white'
+                    className={`w-7 h-7 rounded-full text-[13px] font-bold flex items-center justify-center shrink-0 ${
+                      assignedInfo || isSelected
+                        ? 'bg-[#1677FF] text-white'
+                        : 'bg-[#F3F7FD] dark:bg-white/10 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {idx + 1}
                   </span>
-                  <div className="flex-1 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                  <div className="flex-1 text-[15px] font-semibold text-slate-900 dark:text-slate-100 leading-snug pt-0.5">
                     <MathRenderer content={left.text || `Anlayış ${idx + 1}`} />
                   </div>
                 </div>
 
                 {/* Assigned Answer Slot */}
                 {assignedInfo ? (
-                  <div className="flex items-center justify-between gap-2 pl-8 pr-2 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700">
+                  <div className="flex items-center justify-between gap-2 ml-9 pl-2 pr-1.5 py-1.5 rounded-xl bg-white dark:bg-[#111B2E] border border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)]">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-5 h-5 rounded-md bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-[#1677FF] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                         {assignedInfo.displayLetter}
                       </span>
-                      <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 truncate">
+                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 truncate">
                         <MathRenderer content={assignedInfo.text || 'Cavab'} />
                       </span>
                     </div>
@@ -185,19 +179,19 @@ export const MatchingStudentWidget: React.FC<MatchingStudentWidgetProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="pl-8">
+                  <div className="pl-9">
                     <div
-                      className={`px-2.5 py-1.5 rounded-xl border border-dashed text-[11px] font-semibold flex items-center gap-1.5 ${
+                      className={`px-2.5 py-1.5 rounded-xl border border-dashed text-xs font-medium flex items-center gap-1.5 ${
                         isSelected
-                          ? 'border-[#007AFF] text-[#007AFF] bg-white/80 dark:bg-slate-900/60'
-                          : 'border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500'
+                          ? 'border-[#1677FF] text-[#1677FF] dark:text-[#60A9FF]'
+                          : 'border-[#D5E3F5] dark:border-white/15 text-slate-400'
                       }`}
                     >
                       <Link2 className="w-3 h-3 shrink-0" />
                       <span>
                         {isSelected
-                          ? 'İndi sağ sütundan cavaba toxunun...'
-                          : 'Cavabı buraya sürüşdürün və ya toxunun'}
+                          ? 'İndi cavaba toxun'
+                          : 'Cavabı bura sürüşdür'}
                       </span>
                     </div>
                   </div>
@@ -209,8 +203,8 @@ export const MatchingStudentWidget: React.FC<MatchingStudentWidgetProps> = ({
 
         {/* RIGHT COLUMN: Shuffled Answers (Draggable & Tappable) */}
         <div className="flex flex-col gap-2.5">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
-            Sağ Sütun — Cavablar (Qarışıq)
+          <div className="text-[13px] font-semibold text-slate-500 dark:text-slate-400 px-1">
+            Cavablar
           </div>
           {shuffledRightItems.map((right, idx) => {
             const letter = String.fromCharCode(65 + idx);
@@ -230,29 +224,29 @@ export const MatchingStudentWidget: React.FC<MatchingStudentWidgetProps> = ({
                   setDragOverLeftId(null);
                 }}
                 onClick={() => handleTapRight(right.id)}
-                className={`p-3 rounded-2xl border transition-all cursor-grab active:cursor-grabbing select-none flex items-center gap-2.5 ${
+                className={`p-3.5 rounded-2xl border transition-[background-color,border-color,opacity] cursor-grab active:cursor-grabbing select-none flex items-center gap-2.5 ${
                   isUsed
-                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 opacity-85'
+                    ? 'bg-[#F3F7FD] dark:bg-white/5 border-transparent opacity-60'
                     : selectedLeftId
-                      ? 'bg-white dark:bg-slate-800 border-[#007AFF]/60 hover:bg-sky-50 dark:hover:bg-sky-950/40 shadow-xs'
-                      : 'bg-white dark:bg-slate-800/90 border-slate-200/90 dark:border-slate-700 hover:border-[#007AFF]/50 shadow-2xs'
+                      ? 'bg-white dark:bg-transparent border-[#1677FF]/60 hover:bg-[#EAF3FF] dark:hover:bg-white/5'
+                      : 'bg-white dark:bg-transparent border-[#E6EFFA] dark:border-[rgba(148,184,238,0.16)] hover:border-[#1677FF]/50'
                 }`}
               >
                 <GripVertical className="w-4 h-4 text-slate-400 shrink-0 hidden sm:block" />
                 <span
-                  className={`w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
+                  className={`w-7 h-7 rounded-full text-[13px] font-bold flex items-center justify-center shrink-0 ${
                     isUsed
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      ? 'bg-[#1677FF] text-white'
+                      : 'bg-[#F3F7FD] dark:bg-white/10 text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {letter}
                 </span>
-                <div className="flex-1 text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 leading-snug">
+                <div className="flex-1 text-[15px] font-medium text-slate-900 dark:text-slate-100 leading-snug">
                   <MathRenderer content={right.text || `Cavab ${letter}`} />
                 </div>
                 {isUsed && (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[#1677FF] dark:text-[#60A9FF] shrink-0" />
                 )}
               </div>
             );

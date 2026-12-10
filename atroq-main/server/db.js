@@ -2,20 +2,21 @@
 // SQLite database using Node 22+ built-in DatabaseSync
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { ALL_AZERBAIJAN_DISTRICTS, INITIAL_AZERBAIJAN_SCHOOLS } from './azerbaijanSchoolsSeed.js';
 import { seedStatisticalDatasets } from './statisticalSeeder.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { dataDir, dataDirSource, migrateLegacyDatabase, recoverFromOldDeploys } from './dataPaths.js';
 
-const dataDir = path.join(__dirname, 'data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+const DB_FILE = 'edunex.sqlite';
+const recovery = recoverFromOldDeploys(DB_FILE);
+if (recovery) {
+  console.log(`[DB] Köhnə deploy bərpası: ${recovery.candidates.length} baza tapıldı, bərpa: ${recovery.restored || 'yox'}, ${recovery.uploadsCopied} fayl köçürüldü`);
 }
-
-const dbPath = path.join(dataDir, 'edunex.sqlite');
+if (migrateLegacyDatabase(DB_FILE)) {
+  console.log(`[DB] Köhnə baza daimi qovluğa köçürüldü: ${dataDir}`);
+}
+const dbPath = path.join(dataDir, DB_FILE);
+console.log(`[DB] SQLite: ${dbPath} (${dataDirSource})`);
 export const db = new DatabaseSync(dbPath);
 
 // Enable foreign keys
@@ -353,6 +354,8 @@ export function initDatabase() {
     if (!testCols.includes('price_azn')) db.exec("ALTER TABLE Tests ADD COLUMN price_azn REAL NOT NULL DEFAULT 0;");
     if (!testCols.includes('sale_active')) db.exec("ALTER TABLE Tests ADD COLUMN sale_active INTEGER NOT NULL DEFAULT 1;");
     if (!testCols.includes('description')) db.exec("ALTER TABLE Tests ADD COLUMN description TEXT;");
+    // Müəllimin ödənişli test istəyi: pending → admin approved / rejected
+    if (!testCols.includes('paid_review')) db.exec("ALTER TABLE Tests ADD COLUMN paid_review TEXT;");
 
     db.exec(`
       CREATE TABLE IF NOT EXISTS TestPurchases (
@@ -643,101 +646,6 @@ export function initDatabase() {
         created_by TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
-
-      CREATE TABLE IF NOT EXISTS ai_lessons (
-        id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        grade TEXT NOT NULL,
-        subject TEXT NOT NULL,
-        unit TEXT DEFAULT '',
-        topic TEXT NOT NULL,
-        content_json TEXT NOT NULL,
-        teacher_id TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS ai_video_jobs (
-        id TEXT PRIMARY KEY,
-        lesson_id TEXT,
-        title TEXT NOT NULL,
-        grade TEXT NOT NULL,
-        subject TEXT NOT NULL,
-        duration_seconds INTEGER NOT NULL DEFAULT 60,
-        status TEXT NOT NULL DEFAULT 'ready',
-        script_json TEXT NOT NULL,
-        video_url TEXT DEFAULT '',
-        created_by TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS lesson_assignments (
-        id TEXT PRIMARY KEY,
-        lesson_id TEXT NOT NULL,
-        grade TEXT NOT NULL,
-        subject TEXT NOT NULL,
-        teacher_id TEXT NOT NULL,
-        teacher_name TEXT NOT NULL,
-        due_date TEXT,
-        created_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS ai_providers_config (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        category TEXT NOT NULL,
-        is_free_tier INTEGER NOT NULL DEFAULT 1,
-        free_limit TEXT NOT NULL DEFAULT '',
-        credits_used INTEGER NOT NULL DEFAULT 0,
-        estimated_cost_usd REAL NOT NULL DEFAULT 0,
-        enabled INTEGER NOT NULL DEFAULT 1,
-        languages_json TEXT NOT NULL DEFAULT '["az-AZ","en","ru"]',
-        last_status TEXT NOT NULL DEFAULT 'not_configured',
-        last_error TEXT DEFAULT '',
-        updated_at TEXT NOT NULL
-      );
-
-      CREATE TABLE IF NOT EXISTS LessonPlans (
-        id TEXT PRIMARY KEY,
-        teacher_id TEXT NOT NULL,
-        teacher_name TEXT NOT NULL DEFAULT '',
-        school_name TEXT NOT NULL DEFAULT '',
-        title TEXT NOT NULL,
-        grade TEXT NOT NULL DEFAULT '',
-        subject TEXT NOT NULL DEFAULT '',
-        topic TEXT NOT NULL DEFAULT '',
-        academic_year TEXT NOT NULL DEFAULT '',
-        lesson_date TEXT NOT NULL DEFAULT '',
-        duration_minutes INTEGER NOT NULL DEFAULT 45,
-        status TEXT NOT NULL DEFAULT 'draft',
-        is_template INTEGER NOT NULL DEFAULT 0,
-        data_json TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        last_opened_at TEXT NOT NULL
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_lesson_plans_teacher
-        ON LessonPlans (teacher_id, updated_at DESC);
-
-      CREATE TABLE IF NOT EXISTS LessonPlanTemplates (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        category TEXT NOT NULL DEFAULT 'general',
-        scope TEXT NOT NULL DEFAULT 'personal', -- system, subject, grade, personal
-        teacher_id TEXT DEFAULT NULL,
-        grades_json TEXT NOT NULL DEFAULT '["*"]',
-        subjects_json TEXT NOT NULL DEFAULT '["*"]',
-        purpose TEXT NOT NULL DEFAULT '',
-        description TEXT NOT NULL DEFAULT '',
-        duration_minutes INTEGER NOT NULL DEFAULT 45,
-        lesson_type TEXT NOT NULL DEFAULT '',
-        template_json TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_lesson_plan_templates_scope
-        ON LessonPlanTemplates (scope, teacher_id, updated_at DESC);
     `);
   } catch (e) {
     console.error('Error initializing MinistryExam tables:', e);

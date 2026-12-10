@@ -165,8 +165,8 @@ export const PdfMaterialTestPanel: React.FC<PdfMaterialTestPanelProps> = ({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <FileText className="w-4.5 h-4.5 text-indigo-600 dark:text-indigo-400" />
+              <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#155EEF] dark:text-sky-400" />
                 PDF Dərs Materialından Test Yarat
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -181,7 +181,7 @@ export const PdfMaterialTestPanel: React.FC<PdfMaterialTestPanelProps> = ({
                     onChangePages([]);
                     onChangeDetectedTopics([]);
                   }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 flex items-center gap-1 cursor-pointer"
+                  className="h-9 px-3 rounded-xl text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200 dark:border-rose-800 flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Təmizlə</span>
@@ -191,7 +191,7 @@ export const PdfMaterialTestPanel: React.FC<PdfMaterialTestPanelProps> = ({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={extracting}
-                className="px-4 py-2 rounded-xl text-xs font-black text-white bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="h-9 px-4 rounded-xl text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#1249C4] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
               >
                 <Upload className="w-4 h-4" />
                 <span>{pages.length > 0 ? 'Əlavə PDF Yüklə' : 'PDF Faylı Seç (.pdf)'}</span>

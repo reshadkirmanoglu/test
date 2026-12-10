@@ -1,5 +1,5 @@
 // src/components/NavigationMegaMenu.tsx
-// ATROQ Education - Yuxarıdan Açılan İdarəetmə Paneli Menyu Sistemi
+// Bilora - Yuxarıdan Açılan İdarəetmə Paneli Menyu Sistemi
 // İki sütunlu kaskad açılan menyu: Sol sütunda əsas menyular, sağ sütunda alt menyular
 // Çoxdilli (AZ, EN, RU) və Dark/Light rejim dəstəyi ilə
 
@@ -421,7 +421,7 @@ export const NavigationMegaMenu: React.FC<NavigationMegaMenuProps> = ({
             <div data-keep-white="true" className="bg-white dark:bg-slate-900 px-2.5 py-1 rounded-xl border border-sky-200/80 dark:border-slate-700 shadow-2xs inline-flex items-center justify-center">
               <img
                 src="/assets/atroq-logo.png"
-                alt="ATROQ Education"
+                alt="Bilora"
                 className="h-6 sm:h-7 w-auto object-contain"
               />
             </div>
@@ -586,7 +586,7 @@ export const NavigationMegaMenu: React.FC<NavigationMegaMenuProps> = ({
 
           {/* Menyu Alt Məlumat Zolağı */}
           <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-            <span className="font-semibold">ATROQ Education • v2.5</span>
+            <span className="font-semibold">Bilora • v2.5</span>
             <button
               type="button"
               onClick={onClose}

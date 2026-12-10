@@ -6,14 +6,16 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
 import { db, initDatabase } from './db.js';
+import { runTransferToOwner } from './migrations/transferToOwner.js';
+import { runSchoolDemoSeed } from './migrations/schoolDemoSeed.js';
+import { importBundledData } from './importBundledData.js';
+import { uploadsDir, dataDir, dataDirSource } from './dataPaths.js';
 import { aiRouter } from './routes/aiGatewayRoutes.js';
 import { statisticsRouter } from './routes/statisticsRoutes.js';
 import { videoLessonsRouter } from './routes/videoLessonsRoutes.js';
-import { aiPortalRouter } from './routes/aiPortalRoutes.js';
-import { multiAiRouter } from './routes/multiAiRoutes.js';
 import { mediaFeedRouter } from './routes/mediaFeedRoutes.js';
-import { lessonPlansRouter } from './routes/lessonPlansRoutes.js';
 import { INITIAL_AZERBAIJAN_SCHOOLS } from './azerbaijanSchoolsSeed.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -22,14 +24,14 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 5001;
 
-app.use(cors());
+// CORS: only origins listed in ALLOWED_ORIGINS (comma-separated) may call the API cross-origin.
+// The app is served from the same origin, so by default no cross-origin access is granted.
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
+app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : false }));
 app.use(express.json({ limit: '150mb' }));
 
 // Static uploads directory for PDF and Word documents
-const uploadsDir = path.join(__dirname, '../public/uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
+// uploadsDir comes from ./dataPaths.js (persistent across deploys on Hostinger)
 app.use('/uploads', express.static(uploadsDir));
 
 // Upload Document endpoint (supports PDF, DOC, DOCX base64)
@@ -102,6 +104,7 @@ app.post('/api/upload-video', (req, res) => {
 
 // Initialize SQLite tables and seed data
 initDatabase();
+importBundledData();
 
 // ==========================================
 // SECURITY & AUTHENTICATION HELPERS
@@ -249,21 +252,23 @@ function requireRole(...roles) {
 app.use(attachAuth);
 
 // Mount Central Multi-Provider AI Gateway routes
-app.use('/api/ai', aiRouter);
+// AI gateway: every route requires a logged-in user. Key/model management, provider tests
+// and memory reset are admin-only, because they spend provider credits or change secrets.
+app.use(
+  ['/api/ai/save-key', '/api/ai/delete-key', '/api/ai/set-model', '/api/ai/test', '/api/ai/memory/clear'],
+  requireAuth,
+  requireRole('admin')
+);
+app.use('/api/ai', requireAuth, aiRouter);
 
 // Mount Statistical Datasets, Excel Import and District Comparison routes
 app.use('/api/statistics', statisticsRouter);
 
 // Mount AI Video Dərs Studio routes
 app.use('/api/video-lessons', videoLessonsRouter);
-app.use('/api/ai-portal', aiPortalRouter);
-app.use('/api/multi-ai', multiAiRouter);
 
 // Mount Unified Educational Media & Reels Feed routes
 app.use('/api/media-feed', mediaFeedRouter);
-
-// Mount Dərs İcmalı Hazırlama Studiyası routes
-app.use('/api/lesson-plans', lessonPlansRouter);
 
 // Middleware: log audit
 function logAudit(userId, userName, action, details, req) {
@@ -386,6 +391,58 @@ app.post('/api/auth/send-verification', (req, res) => {
   });
 });
 
+// Google / Apple girişi: brauzer Supabase OAuth ilə daxil olur, sonra Supabase access token-i
+// bura göndərir. Token Supabase-də yoxlanılır, e-poçta görə yerli hesab tapılır və ya yaradılır.
+const OAUTH_SUPABASE_URL = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://csgqtfxpkrrgbtvznztp.supabase.co').replace(/\/$/, '');
+const OAUTH_SUPABASE_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_ktqZw-8mSGO_wXGWAiTbbg_cuAzW0GA';
+
+app.post('/api/auth/oauth', async (req, res) => {
+  const accessToken = String(req.body.access_token || '');
+  const wantedRole = req.body.role === 'student' ? 'student' : 'teacher';
+  if (!accessToken) return res.status(400).json({ error: 'Giriş tokeni tapılmadı' });
+
+  let sbUser;
+  try {
+    const r = await fetch(`${OAUTH_SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: OAUTH_SUPABASE_KEY, Authorization: `Bearer ${accessToken}` },
+    });
+    if (!r.ok) return res.status(401).json({ error: 'Google / Apple girişi təsdiqlənmədi. Yenidən cəhd edin.' });
+    sbUser = await r.json();
+  } catch {
+    return res.status(502).json({ error: 'Giriş xidmətinə qoşulmaq alınmadı' });
+  }
+
+  const email = String(sbUser?.email || '').trim().toLowerCase();
+  if (!email) return res.status(400).json({ error: 'Hesabda e-poçt yoxdur' });
+  const meta = sbUser.user_metadata || {};
+  const provider = sbUser.app_metadata?.provider || 'oauth';
+
+  let user = db.prepare('SELECT * FROM Users WHERE lower(email) = ?').get(email);
+  if (!user) {
+    const fullName = String(meta.full_name || meta.name || email.split('@')[0]).trim();
+    const [first, ...rest] = fullName.split(' ');
+    const id = 'usr-' + Math.random().toString(36).substring(2, 9);
+    const status = wantedRole === 'teacher' ? 'pending' : 'active';
+    db.prepare(`
+      INSERT INTO Users (id, email, password_hash, full_name, first_name, last_name, phone, role, district, school, status, is_pro, pro_expires_at, must_change_password, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, '', ?, '', '', ?, 0, NULL, 0, ?)
+    `).run(id, email, hashPassword(crypto.randomBytes(24).toString('hex')), fullName, first || '', rest.join(' '), wantedRole, status, new Date().toISOString());
+    logAudit(id, fullName, wantedRole === 'teacher' ? 'Yeni Müəllim Qeydiyyatı' : 'Yeni Şagird Qeydiyyatı', `${email} (${provider})`, req);
+    user = db.prepare('SELECT * FROM Users WHERE id = ?').get(id);
+  }
+
+  if (user.status === 'pending') {
+    return res.status(403).json({ error: 'Hesabınız yaradıldı və administrator təsdiqini gözləyir. Təsdiqdən sonra daxil ola bilərsiniz.', status: 'pending' });
+  }
+  if (user.status !== 'active') {
+    return res.status(403).json({ error: 'Bu hesab deaktiv edilib. Administrator ilə əlaqə saxlayın.' });
+  }
+  const safeUser = sanitizeUser(user);
+  const token = createAuthToken({ id: safeUser.id, role: safeUser.role, email: safeUser.email });
+  logAudit(safeUser.id, safeUser.full_name, 'İstifadəçi Girişi', `${safeUser.role.toUpperCase()} ${provider} ilə daxil oldu`, req);
+  return res.json({ token, user: safeUser });
+});
+
 app.post('/api/auth/register', (req, res) => {
   const {
     first_name,
@@ -438,12 +495,15 @@ app.post('/api/auth/register', (req, res) => {
 
   const id = 'usr-' + Math.random().toString(36).substring(2, 9);
   const now = new Date().toISOString();
+  // Only teacher or student can self-register; teachers wait for admin approval.
+  const regRole = req.body.role === 'student' ? 'student' : 'teacher';
+  const regStatus = regRole === 'teacher' ? 'pending' : 'active';
 
   db.prepare(`
     INSERT INTO Users (
       id, email, password_hash, full_name, first_name, last_name,
       phone, role, district, school, status, is_pro, pro_expires_at, must_change_password, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'teacher', ?, ?, 'pending', 0, NULL, 0, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, 0, ?)
   `).run(
     id,
     cleanEmail,
@@ -452,15 +512,27 @@ app.post('/api/auth/register', (req, res) => {
     (first_name || '').trim(),
     (last_name || '').trim(),
     cleanPhone,
+    regRole,
     (district || '').trim(),
     (school || '').trim(),
+    regStatus,
     now
   );
 
-  logAudit(id, computedName, 'Yeni Müəllim Qeydiyyatı', `${cleanEmail} | ${school || ''} (Gözləmədə)`, req);
+  if (regRole === 'teacher') {
+    logAudit(id, computedName, 'Yeni Müəllim Qeydiyyatı', `${cleanEmail} | ${school || ''} (Gözləmədə)`, req);
+    return res.status(201).json({
+      message: 'Qeydiyyatınız qəbul edildi! Hesabınız administrator təsdiqindən sonra aktivləşdiriləcək.',
+      status: 'pending',
+      role: regRole,
+      id
+    });
+  }
+  logAudit(id, computedName, 'Yeni Şagird Qeydiyyatı', `${cleanEmail} | ${school || ''}`, req);
   res.status(201).json({
-    message: 'Qeydiyyatınız qəbul edildi! Hesabınız administrator təsdiqindən sonra aktivləşdiriləcək.',
-    status: 'pending',
+    message: 'Qeydiyyat tamamlandı! İndi e-poçt və şifrənizlə daxil ola bilərsiniz.',
+    status: 'active',
+    role: regRole,
     id
   });
 });
@@ -526,12 +598,19 @@ app.post('/api/auth/change-password', requireAuth, (req, res) => {
   if (!new_password || !isValidPassword(new_password)) {
     return res.status(400).json({ error: PASSWORD_RULE_MSG });
   }
+  // Cari şifrə həmişə tələb olunur: oğurlanmış sessiya ilə şifrə dəyişmək olmasın
+  if (!current_password) {
+    return res.status(400).json({ error: 'Cari şifrəni daxil edin' });
+  }
+  if (String(current_password) === String(new_password)) {
+    return res.status(400).json({ error: 'Yeni şifrə cari şifrədən fərqli olmalıdır' });
+  }
 
   if (req.user.student_record) {
     const student = db.prepare('SELECT * FROM Students WHERE id = ?').get(req.user.id);
     if (!student) return res.status(404).json({ error: 'Şagird tapılmadı' });
     const stored = student.password_hash || '123456';
-    if (current_password && !verifyPassword(current_password, stored)) {
+    if (!verifyPassword(current_password, stored)) {
       return res.status(400).json({ error: 'Cari şifrə yanlışdır' });
     }
     db.prepare('UPDATE Students SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(hashPassword(new_password), student.id);
@@ -541,7 +620,7 @@ app.post('/api/auth/change-password', requireAuth, (req, res) => {
 
   const user = db.prepare('SELECT * FROM Users WHERE id = ?').get(req.user.id);
   if (!user) return res.status(404).json({ error: 'İstifadəçi tapılmadı' });
-  if (current_password && !verifyPassword(current_password, user.password_hash)) {
+  if (!verifyPassword(current_password, user.password_hash)) {
     return res.status(400).json({ error: 'Cari şifrə yanlışdır' });
   }
   db.prepare('UPDATE Users SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(hashPassword(new_password), user.id);
@@ -650,7 +729,14 @@ app.put('/api/users/:id', requireAuth, (req, res) => {
     finalProExp
   ];
 
+  // Başqasının şifrəsini yalnız admin təyin edə bilər; öz şifrəsi üçün /api/auth/change-password
   if (password && password.trim()) {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Şifrəni dəyişmək üçün cari şifrə tələb olunur' });
+    }
+    if (!isValidPassword(password.trim())) {
+      return res.status(400).json({ error: PASSWORD_RULE_MSG });
+    }
     query += ', password_hash = ?';
     params.push(hashPassword(password.trim()));
   }
@@ -1082,6 +1168,10 @@ app.post('/api/tests', (req, res) => {
   );
 
   // Attach questions - guarantee 100% unique question IDs isolated to this specific test
+  // Müəllim ödənişli test istəyirsə, test pulsuz qalır və admin təsdiqinə düşür
+  const paidReview = finalIsPaid ? 'approved' : (req.body.is_paid ? 'pending' : null);
+  if (paidReview) db.prepare('UPDATE Tests SET paid_review = ? WHERE id = ?').run(paidReview, testId);
+
   if (Array.isArray(questions) && questions.length > 0) {
     for (let i = 0; i < questions.length; i++) {
       let q = questions[i];
@@ -1212,13 +1302,18 @@ app.put('/api/tests/:id', (req, res) => {
   );
 
   if (req.body.is_paid !== undefined) {
+    const existingTest = db.prepare('SELECT teacher_id, is_paid, paid_review FROM Tests WHERE id = ?').get(id) || {};
     const updCreator = db.prepare('SELECT role FROM Users WHERE id = ?').get(existingTest.teacher_id);
     const isUpdAdmin = req.user?.role === 'admin' || updCreator?.role === 'admin' || String(existingTest.teacher_id || '').includes('admin');
     const updPaid = isUpdAdmin && req.body.is_paid ? 1 : 0;
     const updPrice = updPaid ? 5 : 0;
     const updSale = req.body.sale_active !== undefined ? (req.body.sale_active ? 1 : 0) : 1;
-    db.prepare('UPDATE Tests SET is_paid = ?, price_azn = ?, sale_active = ?, description = COALESCE(?, description) WHERE id = ?')
-      .run(updPaid, updPrice, updSale, req.body.description ?? null, id);
+    // Admin olmayan müəllim ödənişli istəyirsə: əvvəl təsdiqlənibsə saxlanılır, yoxsa təsdiqə göndərilir
+    const alreadyApproved = existingTest.paid_review === 'approved' && existingTest.is_paid === 1;
+    const keepPaid = updPaid || (req.body.is_paid && alreadyApproved) ? 1 : 0;
+    const review = keepPaid ? 'approved' : (req.body.is_paid ? 'pending' : null);
+    db.prepare('UPDATE Tests SET is_paid = ?, price_azn = ?, sale_active = ?, description = COALESCE(?, description), paid_review = ? WHERE id = ?')
+      .run(keepPaid, keepPaid ? 5 : 0, updSale, req.body.description ?? null, review, id);
   }
 
   if (Array.isArray(questions)) {
@@ -1771,15 +1866,19 @@ app.post('/api/exam/start', (req, res) => {
   const sessionId = 'ses-' + Math.random().toString(36).substring(2, 9);
   const now = new Date().toISOString();
 
+  // Giriş etmiş şagird test yazanda sessiya onun hesabına bağlanır ki, "Test nəticələrim"-də görünsün
+  const sessionStudentId = req.user && req.user.role === 'student' ? req.user.id : null;
+
   db.prepare(`
     INSERT INTO TestSessions (
-      id, test_id, student_name, student_surname, class_name,
+      id, test_id, student_id, student_name, student_surname, class_name,
       district, school, grade, utis_code, monitoring_period,
       started_at, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_progress')
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_progress')
   `).run(
     sessionId,
     test_id,
+    sessionStudentId,
     fName,
     lName,
     class_name || student_class || 'Qrup',
@@ -1824,9 +1923,46 @@ app.post('/api/exam/submit', (req, res) => {
   const session = db.prepare('SELECT * FROM TestSessions WHERE id = ?').get(session_id);
   if (!session) return res.status(404).json({ error: 'İmtahan sessiyası tapılmadı' });
 
+  // Bitmiş sessiya yenidən qiymətləndirilmir: saxlanmış nəticə qaytarılır
+  if (session.status === 'completed') {
+    const rows = db.prepare(`
+      SELECT q.id, q.correct_answer, q.explanation, q.situation_model_answer, q.points, tq.points as tq_points,
+             sa.selected_answer, sa.is_correct
+      FROM TestQuestions tq
+      JOIN Questions q ON tq.question_id = q.id
+      LEFT JOIN StudentAnswers sa ON sa.question_id = q.id AND sa.session_id = ?
+      WHERE tq.test_id = ?
+    `).all(session_id, session.test_id);
+    const maxScore = rows.reduce((sum, r) => sum + (r.tq_points || r.points || 1), 0) || 1;
+    return res.json({
+      session_id,
+      score: session.score,
+      percentage: session.percentage,
+      correct_count: session.correct_count,
+      incorrect_count: session.incorrect_count,
+      blank_count: session.blank_count,
+      max_score: maxScore,
+      details: rows.map((r) => {
+        const blank = !r.selected_answer || !String(r.selected_answer).trim();
+        const pts = r.tq_points || r.points || 1;
+        return {
+          question_id: r.id,
+          status: blank ? 'blank' : r.is_correct ? 'correct' : 'wrong',
+          earned: !blank && r.is_correct ? pts : 0,
+          points: pts,
+          correct_answer: r.correct_answer || '',
+          explanation: r.explanation || '',
+          model_answer: r.situation_model_answer || '',
+        };
+      }),
+      completed_at: session.completed_at,
+      already_completed: true,
+    });
+  }
+
   const test = db.prepare('SELECT * FROM Tests WHERE id = ?').get(session.test_id);
   const questions = db.prepare(`
-    SELECT q.id, q.question_type, q.correct_answer, q.points, tq.points as tq_points
+    SELECT q.id, q.question_type, q.correct_answer, q.explanation, q.situation_model_answer, q.points, tq.points as tq_points
     FROM TestQuestions tq
     JOIN Questions q ON tq.question_id = q.id
     WHERE tq.test_id = ?
@@ -1840,10 +1976,14 @@ app.post('/api/exam/submit', (req, res) => {
   const now = new Date().toISOString();
 
   // Process answers
+  // Təhvildən sonra şagirdə hər sualın nəticəsi və düzgün cavabı qaytarılır (yoxlanış üçün)
+  const details = [];
   for (const q of questions) {
     const studentAns = answers ? answers[q.id] : null;
     let isCorrect = 0;
     const qPoints = q.tq_points || q.points || 1;
+    const scoreBefore = totalScore;
+    const blankBefore = blankCount;
 
     if (q.question_type === 'matching') {
       let correctMap = {};
@@ -1921,6 +2061,16 @@ app.post('/api/exam/submit', (req, res) => {
       }
     }
 
+    details.push({
+      question_id: q.id,
+      status: blankCount > blankBefore ? 'blank' : isCorrect ? 'correct' : 'wrong',
+      earned: Number((totalScore - scoreBefore).toFixed(2)),
+      points: qPoints,
+      correct_answer: q.correct_answer || '',
+      explanation: q.explanation || '',
+      model_answer: q.situation_model_answer || '',
+    });
+
     // Save/update student answer with correctness
     const existing = db.prepare('SELECT id FROM StudentAnswers WHERE session_id = ? AND question_id = ?').get(session_id, q.id);
     if (existing) {
@@ -1959,6 +2109,8 @@ app.post('/api/exam/submit', (req, res) => {
     correct_count: correctCount,
     incorrect_count: incorrectCount,
     blank_count: blankCount,
+    max_score: maxPossible,
+    details,
     completed_at: now
   });
 });
@@ -1973,7 +2125,7 @@ app.get('/api/exam/session/:id', (req, res) => {
   // Get student answers with question details and explanations
   const answers = db.prepare(`
     SELECT sa.question_id, sa.selected_answer, sa.is_correct,
-           q.question_text, q.options_json, q.correct_answer, q.explanation, q.image_url,
+           q.question_text, q.options_json, q.correct_answer, q.explanation, q.image_url, q.video_url,
            q.subject, q.topic, q.points, q.question_type
     FROM StudentAnswers sa
     JOIN Questions q ON sa.question_id = q.id
@@ -1990,11 +2142,39 @@ app.get('/api/exam/session/:id', (req, res) => {
   });
 });
 
+// Link a video explanation directly to a specific question (bidirectional with Reels/Video)
+app.patch('/api/questions/:id/explanation-video', (req, res) => {
+  try {
+    const { id } = req.params;
+    const { video_url, explanation } = req.body || {};
+    const existing = db.prepare('SELECT id, explanation FROM Questions WHERE id = ?').get(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Sual tapılmadı' });
+    }
+    const now = new Date().toISOString();
+    const nextExplanation =
+      typeof explanation === 'string' && explanation.trim()
+        ? explanation.trim()
+        : existing.explanation || '';
+    db.prepare('UPDATE Questions SET video_url = ?, explanation = ?, updated_at = ? WHERE id = ?').run(
+      video_url || null,
+      nextExplanation,
+      now,
+      id
+    );
+    const updated = db.prepare('SELECT id, video_url, explanation FROM Questions WHERE id = ?').get(id);
+    res.json({ success: true, question: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ==========================================
 // 6. RESULTS & ANALYTICS
 // ==========================================
 app.get('/api/results', (req, res) => {
-  const { teacher_id, test_id } = req.query;
+  const { test_id } = req.query;
+  let { teacher_id } = req.query;
   let query = `
     SELECT ts.*, t.title as test_title, t.subject, t.exam_model, t.test_type, t.grade_group, t.total_questions, t.total_points
     FROM TestSessions ts
@@ -2002,6 +2182,19 @@ app.get('/api/results', (req, res) => {
     WHERE ts.status = 'completed'
   `;
   const params = [];
+  const viewer = req.user;
+
+  // Şagird yalnız öz nəticələrini görür: hesabına bağlı sessiyalar, UTİS kodu və ya ad-soyad üzrə
+  // mine=1: "Test nəticələrim" səhifəsi. Liderlər cədvəli və reytinq ümumi siyahını istifadə edir.
+  if (viewer && viewer.role === 'student' && req.query.mine === '1') {
+    const full = String(viewer.full_name || '').trim().toLowerCase();
+    query += ` AND (ts.student_id = ?
+      OR (? <> '' AND ts.utis_code = ?)
+      OR (? <> '' AND LOWER(TRIM(ts.student_name || ' ' || COALESCE(NULLIF(ts.student_surname, '-'), ''))) = ?))`;
+    const utis = String(viewer.utis_code || '').trim();
+    params.push(viewer.id, utis, utis, full, full);
+    teacher_id = undefined;
+  }
 
   if (test_id) {
     query += ' AND ts.test_id = ?';
@@ -2386,7 +2579,11 @@ app.get('/api/admin/sales', requireAuth, requireRole('admin'), (req, res) => {
 // 7. CLASSES & STUDENTS
 // ==========================================
 app.get('/api/classes', (req, res) => {
-  const classes = db.prepare('SELECT * FROM Classes ORDER BY grade ASC, name ASC').all();
+  // Müəllim yalnız öz siniflərini görür; admin və girişsiz köhnə rejim hamısını
+  const ownTeacher = req.user && req.user.role === 'teacher' ? req.user.id : null;
+  const classes = ownTeacher
+    ? db.prepare('SELECT * FROM Classes WHERE teacher_id = ? ORDER BY grade ASC, name ASC').all(ownTeacher)
+    : db.prepare('SELECT * FROM Classes ORDER BY grade ASC, name ASC').all();
   const enriched = classes.map(c => {
     const count = db.prepare('SELECT COUNT(*) as cnt FROM Students WHERE class_id = ?').get(c.id);
     return { ...c, student_count: count ? count.cnt : 0 };
@@ -2416,6 +2613,10 @@ app.get('/api/students', (req, res) => {
     WHERE 1=1
   `;
   const params = [];
+  if (req.user && req.user.role === 'teacher') {
+    query += ' AND s.teacher_id = ?';
+    params.push(req.user.id);
+  }
   if (class_id) {
     query += ' AND s.class_id = ?';
     params.push(class_id);
@@ -2850,6 +3051,40 @@ app.delete('/api/student-database/:id', (req, res) => {
 // ==========================================
 // 8. ADMIN STATS & AUDIT LOGS
 // ==========================================
+// Ödənişli test istəkləri: müəllimlər göndərir, yalnız admin təsdiqləyir
+app.get('/api/admin/paid-requests', requireAuth, requireRole('admin'), (req, res) => {
+  const rows = db.prepare(`
+    SELECT t.id, t.title, t.subject, t.grade_group, t.total_questions, t.description, t.paid_review, t.is_paid, t.updated_at,
+           u.full_name AS teacher_name, u.email AS teacher_email
+    FROM Tests t LEFT JOIN Users u ON u.id = t.teacher_id
+    WHERE t.paid_review IS NOT NULL
+    ORDER BY CASE t.paid_review WHEN 'pending' THEN 0 ELSE 1 END, t.updated_at DESC
+  `).all();
+  res.json(rows);
+});
+
+app.post('/api/admin/tests/:id/paid-review', requireAuth, requireRole('admin'), (req, res) => {
+  const test = db.prepare('SELECT id, title FROM Tests WHERE id = ?').get(req.params.id);
+  if (!test) return res.status(404).json({ error: 'Test tapılmadı' });
+  const approve = req.body?.action === 'approve';
+  db.prepare('UPDATE Tests SET is_paid = ?, price_azn = ?, sale_active = ?, paid_review = ?, updated_at = ? WHERE id = ?')
+    .run(approve ? 1 : 0, approve ? 5 : 0, 1, approve ? 'approved' : 'rejected', new Date().toISOString(), test.id);
+  logAudit(req.user.id, req.user.full_name, approve ? 'Ödənişli test təsdiqləndi' : 'Ödənişli test rədd edildi', test.title, req);
+  res.json({ ok: true, paid_review: approve ? 'approved' : 'rejected' });
+});
+
+// Admin istifadəçini silə bilər (öz hesabını yox)
+app.delete('/api/users/:id', requireAuth, requireRole('admin'), (req, res) => {
+  const { id } = req.params;
+  if (id === req.user.id) return res.status(400).json({ error: 'Öz hesabınızı silə bilməzsiniz' });
+  const u = db.prepare('SELECT id, full_name, role FROM Users WHERE id = ?').get(id);
+  if (!u) return res.status(404).json({ error: 'İstifadəçi tapılmadı' });
+  if (u.role === 'admin') return res.status(400).json({ error: 'Admin hesabı buradan silinmir' });
+  db.prepare('DELETE FROM Users WHERE id = ?').run(id);
+  logAudit(req.user.id, req.user.full_name, 'İstifadəçi silindi', `${u.full_name} (${u.role})`, req);
+  res.json({ ok: true });
+});
+
 app.get('/api/admin/stats', requireAuth, requireRole('admin'), (req, res) => {
   const usersCount = db.prepare('SELECT COUNT(*) as cnt FROM Users').get().cnt;
   const teachersCount = db.prepare("SELECT COUNT(*) as cnt FROM Users WHERE role = 'teacher'").get().cnt;
@@ -4592,7 +4827,7 @@ app.post('/api/ministry-exams/import-excel', (req, res) => {
 });
 
 // ============================================================================
-// ATROQ EDUCATION – UTİS İNTEQRASİYASI VƏ ÖLKƏ ÜZRƏ MƏKTƏB-ŞAGİRD BAZASI API-LƏRİ
+// BILORA – UTİS İNTEQRASİYASI VƏ ÖLKƏ ÜZRƏ MƏKTƏB-ŞAGİRD BAZASI API-LƏRİ
 // ============================================================================
 
 // 1. Rayon və Şəhərlər (Districts)
@@ -5820,7 +6055,7 @@ app.get('/api/store/tests', (req, res) => {
   }
 });
 
-app.get('/api/store/admin-tests', (req, res) => {
+app.get('/api/store/admin-tests', requireAuth, requireRole('admin'), (req, res) => {
   try {
     const adminTests = db.prepare(`
       SELECT t.*, u.role as creator_role
@@ -5835,7 +6070,7 @@ app.get('/api/store/admin-tests', (req, res) => {
   }
 });
 
-app.patch('/api/store/tests/:id', (req, res) => {
+app.patch('/api/store/tests/:id', requireAuth, requireRole('admin'), (req, res) => {
   try {
     const { id } = req.params;
     const { status, is_paid, price, subject, grade_group, exam_model } = req.body || {};
@@ -6157,18 +6392,67 @@ app.use(
   })
 );
 
-// For SPA routing fallback in Express 5
+// Explicit root route + SPA routing fallback in Express 5
+const indexHtmlPath = path.join(distPath, 'index.html');
+
+// If host skipped `vite build` (e.g. Hostinger Express preset), build dist/ automatically once on boot
+if (!fs.existsSync(indexHtmlPath)) {
+  try {
+    console.log('[Bilora Server] dist/index.html tapılmadı — frontend avtomatik build edilir...');
+    execSync('npm run build', { cwd: path.join(__dirname, '..'), stdio: 'inherit' });
+  } catch (buildErr) {
+    console.error('[Bilora Server] Avtomatik frontend build xətası:', buildErr?.message || buildErr);
+  }
+}
+
+app.get('/api/build-info', (req, res) => {
+  res.json({
+    ok: true,
+    hasDistIndex: fs.existsSync(indexHtmlPath),
+    distPath,
+    nodeVersion: process.version,
+    dataSource: dataDirSource,
+    recovery: (() => {
+      // Köhnə deploy bərpasının qısa nəticəsi (fayl yolları göstərilmir)
+      try {
+        const r = JSON.parse(fs.readFileSync(path.join(dataDir, '.old-deploy-recovery.json'), 'utf8'));
+        return {
+          at: r.at,
+          restored: r.restored,
+          uploadsCopied: r.uploadsCopied,
+          error: r.error,
+          current: r.current && { users: r.current.users, students: r.current.students, tests: r.current.tests, questions: r.current.questions },
+          candidates: r.candidates.map((c) => ({ version: c.version.slice(0, 8), mtime: c.mtime, users: c.users, students: c.students, tests: c.tests, questions: c.questions })),
+        };
+      } catch { return null; }
+    })(),
+  });
+});
+
+app.get('/', (req, res) => {
+  if (fs.existsSync(indexHtmlPath)) {
+    return res.sendFile(indexHtmlPath);
+  }
+  return res.status(200).send('<!doctype html><html><body><h1>Bilora Server Aktivdir</h1><p>Frontend build (dist/index.html) hələ hazır deyil.</p></body></html>');
+});
+
 app.use((req, res, next) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ error: 'API endpoint tapılmadı' });
   }
-  res.sendFile('index.html', { root: distPath, dotfiles: 'allow' });
+  if (fs.existsSync(indexHtmlPath)) {
+    return res.sendFile(indexHtmlPath);
+  }
+  return res.status(404).send('Frontend build tapılmadı (dist/index.html)');
 });
 
-app.listen(PORT, (err) => {
+runTransferToOwner();
+runSchoolDemoSeed();
+
+app.listen(PORT, '0.0.0.0', (err) => {
   if (err) {
-    console.error(`[EDUNEX Server] Failed to start on port ${PORT}:`, err.message);
+    console.error(`[Bilora Server] Failed to start on port ${PORT}:`, err.message);
     process.exit(1);
   }
-  console.log(`[EDUNEX Server] Running on http://localhost:${PORT}`);
+  console.log(`[Bilora Server] Running on http://0.0.0.0:${PORT}`);
 });

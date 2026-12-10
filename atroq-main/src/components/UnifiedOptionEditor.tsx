@@ -222,7 +222,7 @@ export const UnifiedOptionEditor: React.FC<UnifiedOptionEditorProps> = ({
             onChange={(e) => handleTextChange(e.target.value)}
             onPaste={onPaste}
             placeholder={`${optId} variantının mətnini yazın...`}
-            className="flex-1 min-w-[120px] bg-transparent text-xs sm:text-[13px] font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none py-1.5"
+            className="flex-1 min-w-[120px] !bg-transparent !border-0 !shadow-none px-2.5 py-1.5 text-xs sm:text-[13px] font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-0"
           />
         </div>
 

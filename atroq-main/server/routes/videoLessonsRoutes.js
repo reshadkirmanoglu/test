@@ -1,5 +1,5 @@
 // server/routes/videoLessonsRoutes.js
-// ATROQ Education - AI Video Dərs Studio Backend Routes
+// Bilora - AI Video Dərs Studio Backend Routes
 import express from 'express';
 import crypto from 'node:crypto';
 import { db } from '../db.js';

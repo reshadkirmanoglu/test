@@ -1,6 +1,6 @@
 // src/lib/stemComputationalEngine.ts
 // ============================================================================
-// ATROQ EDUCATION - BÖLMƏ 17: RİYAZİYYAT, FİZİKA VƏ KİMYA FƏNLƏRİ ÜZRƏ
+// BILORA - BÖLMƏ 17: RİYAZİYYAT, FİZİKA VƏ KİMYA FƏNLƏRİ ÜZRƏ
 // DÜSTUR, HESABLAMA VƏ TƏNLİK ƏSASLI AĞILLI TEST YARATMA VƏ YOXLAMA SİSTEMİ
 //
 // 17.1. Riyaziyyat: Kvadrat və xətti tənliklər, Viyet teoremi, bərabərsizliklər,

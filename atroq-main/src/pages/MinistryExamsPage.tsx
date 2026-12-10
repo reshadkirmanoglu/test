@@ -1,5 +1,5 @@
 // src/pages/MinistryExamsPage.tsx
-// ATROQ EDUCATION – SINAQ İMTAHANI NƏTİCƏLƏRİNİN AVTOMATİK ƏLDƏ EDİLMƏSİ MODULU
+// BILORA – SINAQ İMTAHANI NƏTİCƏLƏRİNİN AVTOMATİK ƏLDƏ EDİLMƏSİ MODULU
 // Naxçıvan MR Təhsil Nazirliyinin sınaq imtahanı nəticələri və UTİS inteqrasiyası
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -1336,13 +1336,13 @@ export const MinistryExamsPage: React.FC<MinistryExamsPageProps> = ({ user, onNa
               )}
             </div>
 
-            {/* 2. Sinfi və Şagirdləri Seç (ATROQ Şagird Bazası) */}
+            {/* 2. Sinfi və Şagirdləri Seç (Bilora Şagird Bazası) */}
             <div className="bg-white border border-sky-100 rounded-3xl p-4 sm:p-5 shadow-xs flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-sky-100">
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-sky-700" />
                   <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-sky-950">
-                    2. Şagirdlərin Seçilməsi (ATROQ Bazasından)
+                    2. Şagirdlərin Seçilməsi (Bilora Bazasından)
                   </h2>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
@@ -3054,7 +3054,7 @@ export const MinistryExamsPage: React.FC<MinistryExamsPageProps> = ({ user, onNa
                 <div className="flex flex-col gap-1">
                   <span className="font-black text-[11px] uppercase tracking-wide text-sky-900">Texniki Təhlükəsizlik və İnteqrasiya Rejimi</span>
                   <span className="text-slate-600 font-medium">
-                    ATROQ Education sistemi Naxçıvan Təhsil Nazirliyinin rəsmi sınaq axtarış sisteminə təhlükəsiz inteqrasiya edir. Hər bir şagirdin UTİS kodu əsasında sorğu idarə olunan fasilələrlə (rate-limiting) göndərilir, heç bir kənar təhlükəsizlik baryeri pozulmur və sayt müvəqqəti əlçatmaz olduqda belə toplanmış nəticələr bazada qorunur.
+                    Bilora sistemi Naxçıvan Təhsil Nazirliyinin rəsmi sınaq axtarış sisteminə təhlükəsiz inteqrasiya edir. Hər bir şagirdin UTİS kodu əsasında sorğu idarə olunan fasilələrlə (rate-limiting) göndərilir, heç bir kənar təhlükəsizlik baryeri pozulmur və sayt müvəqqəti əlçatmaz olduqda belə toplanmış nəticələr bazada qorunur.
                   </span>
                 </div>
               </div>

@@ -32,3 +32,8 @@ public/uploads/*
 desktop/dist-win/
 server/data/*.sqlite
 server/data/*.sqlite.*
+
+# Local SQLite databases (never commit data)
+server/database.sqlite
+*.sqlite
+*.sqlite-journal

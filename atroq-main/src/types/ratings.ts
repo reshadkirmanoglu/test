@@ -1,5 +1,5 @@
 // src/types/ratings.ts
-// EDUNEX Vahid Reytinq və Qəbul Statistikası Tipləri
+// Bilora Vahid Reytinq və Qəbul Statistikası Tipləri
 
 export type RatingCategoryType =
   | 'schools'

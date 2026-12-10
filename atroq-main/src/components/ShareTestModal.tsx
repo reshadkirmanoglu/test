@@ -36,7 +36,7 @@ export const ShareTestModal: React.FC<ShareTestModalProps> = ({
   };
 
   const handleWhatsAppShare = () => {
-    const text = `Salam! ATROQ Education platformasında sizin üçün "${test.title}" imtahan testi hazırdır.\n\nİmtahana daxil olmaq üçün bu linkə keçid edin:\n${shareUrl}\n\nUğurlar arzulayırıq!`;
+    const text = `Salam! Bilora platformasında sizin üçün "${test.title}" imtahan testi hazırdır.\n\nİmtahana daxil olmaq üçün bu linkə keçid edin:\n${shareUrl}\n\nUğurlar arzulayırıq!`;
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -101,7 +101,7 @@ export const ShareTestModal: React.FC<ShareTestModalProps> = ({
             <button
               onClick={handleToggleActive}
               disabled={loading}
-              className={`px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-[transform,background-color,border-color,box-shadow,color] ${
                 isActive
                   ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
                   : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
@@ -126,7 +126,7 @@ export const ShareTestModal: React.FC<ShareTestModalProps> = ({
               />
               <button
                 onClick={handleCopyLink}
-                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 shadow-sm transition-all"
+                className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 shadow-sm transition-[transform,background-color,border-color,box-shadow,color]"
               >
                 {copied ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
                 {copied ? 'Kopyalandı!' : 'Kopyala'}
@@ -138,7 +138,7 @@ export const ShareTestModal: React.FC<ShareTestModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
             <button
               onClick={handleWhatsAppShare}
-              className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md shadow-emerald-100 flex items-center justify-center gap-2 transition-all"
+              className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-md shadow-emerald-100 flex items-center justify-center gap-2 transition-[transform,background-color,border-color,box-shadow,color]"
             >
               <MessageSquare className="w-4 h-4" />
               WhatsApp ilə Paylaş
@@ -148,7 +148,7 @@ export const ShareTestModal: React.FC<ShareTestModalProps> = ({
               href={`/?take=${shareCode}`}
               target="_blank"
               rel="noreferrer"
-              className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs border border-slate-200 flex items-center justify-center gap-2 transition-all text-center"
+              className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs border border-slate-200 flex items-center justify-center gap-2 transition-[transform,background-color,border-color,box-shadow,color] text-center"
             >
               <ExternalLink className="w-4 h-4" />
               Şagird Ekranına Bax

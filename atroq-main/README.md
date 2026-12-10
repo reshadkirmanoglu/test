@@ -1,7 +1,7 @@
-# EDUNEX QUIZ CREATOR
+# BILORA QUIZ CREATOR
 ## Müasir, Təhlükəsiz və Tam İşlək Təhsil Platforması
 
-EDUNEX Quiz Creator müəllimlərin test hazırladığı, sual bankı formalaşdırdığı, şagirdlərin imtahan verdiyi, nəticələrin avtomatik hesablandığı və bütün proseslərin vahid sistemdə idarə olunduğu peşəkar təhsil platformasıdır.
+Bilora Quiz Creator müəllimlərin test hazırladığı, sual bankı formalaşdırdığı, şagirdlərin imtahan verdiyi, nəticələrin avtomatik hesablandığı və bütün proseslərin vahid sistemdə idarə olunduğu peşəkar təhsil platformasıdır.
 
 ---
 
@@ -63,7 +63,9 @@ EDUNEX Quiz Creator müəllimlərin test hazırladığı, sual bankı formalaşd
 
 ---
 
-### Sistemə Giriş üçün Hazır Demo Hesablar:
+### Lokal demo hesablar (yalnız boş lokal bazada yaradılır):
+
+> Live saytda demo və test müəllim/şagird hesabları silinib, məzmunları sahibin hesabına köçürülüb (`server/migrations/transferToOwner.js`). Admin parolunu live-da mütləq dəyişin.
 
 | Rol | Email | Şifrə | Təsvir |
 |---|---|---|---|

@@ -1,3 +1,4 @@
+import { aiAuthHeaders } from '../lib/aiAuthHeaders';
 // src/components/DocSnippetModal.tsx
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -101,7 +102,7 @@ export const DocSnippetModal: React.FC<DocSnippetModalProps> = ({
       } catch (err) {
         console.warn('Could not load Word file, fallback to PDF', err);
         setDocType('pdf');
-        const doc = await pdfjsLib.getDocument('/sample_exam.pdf').promise;
+        const doc = await pdfjsLib.getDocument({ url: '/sample_exam.pdf' }).promise;
         setPdfDoc(doc);
         setTotalPages(doc.numPages);
       } finally {
@@ -111,13 +112,13 @@ export const DocSnippetModal: React.FC<DocSnippetModalProps> = ({
       setDocType('pdf');
       setWordHtml('');
       try {
-        const doc = await pdfjsLib.getDocument(url).promise;
+        const doc = await pdfjsLib.getDocument({ url }).promise;
         setPdfDoc(doc);
         setTotalPages(doc.numPages);
       } catch (err) {
         console.warn('Could not load PDF, trying fallback', err);
         try {
-          const fallback = await pdfjsLib.getDocument('/sample_exam.pdf').promise;
+          const fallback = await pdfjsLib.getDocument({ url: '/sample_exam.pdf' }).promise;
           setPdfDoc(fallback);
           setTotalPages(fallback.numPages);
         } catch (e) {}
@@ -197,6 +198,7 @@ export const DocSnippetModal: React.FC<DocSnippetModalProps> = ({
           ctx.fillRect(0, 0, canvas.width, canvas.height);
 
           const renderTask = page.render({
+            canvas,
             canvasContext: ctx,
             viewport,
             transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined,
@@ -285,7 +287,7 @@ export const DocSnippetModal: React.FC<DocSnippetModalProps> = ({
         const base64Data = dataUrl.split(',')[1];
         const resp = await fetch('/api/ai/ocr-image', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: aiAuthHeaders(),
           body: JSON.stringify({
             imageBase64: base64Data,
             mimeType: 'image/png',

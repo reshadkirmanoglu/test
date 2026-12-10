@@ -55,6 +55,8 @@ import { exportTestToProfessionalPdf } from '../lib/pdfTestExporter';
 import { generateListeningTest, ListeningLanguage, ListeningLevel } from '../lib/listeningTestEngine';
 import { ListeningAudioPlayer } from '../components/ListeningAudioPlayer';
 import { UiSelect } from '../components/ui/Select';
+import { AiTaskChat, AiChatMessage, AiTaskPatch } from '../components/AiTaskChat';
+import { MultiSelectDropdown } from '../components/ui/MultiSelectDropdown';
 import {
   Sparkles,
   Bot,
@@ -359,6 +361,31 @@ export const AiTestCreatorPage: React.FC<AiTestCreatorPageProps> = ({
   };
 
   const totalCount = closedCount + openCount;
+
+  // AI köməkçi (chatbot): söhbət tarixi, ayar dəyişiklikləri və "yarat" əmri
+  const [aiChat, setAiChat] = useState<AiChatMessage[]>([]);
+  const [aiChatGenerateTick, setAiChatGenerateTick] = useState(0);
+  const applyAiChatPatch = (patch: AiTaskPatch) => {
+    if (patch.subject || patch.grade || patch.topics) {
+      setCreationMode('single');
+      setGradeMode('single');
+    }
+    if (patch.subject) setSelectedSubject(patch.subject);
+    if (patch.grade) {
+      setSelectedGrade(patch.grade);
+      setSelectedGrades([patch.grade]);
+    }
+    if (patch.closedCount !== undefined) setClosedCount(patch.closedCount);
+    if (patch.openCount !== undefined) setOpenCount(patch.openCount);
+    if (patch.difficulty) setDifficulty(patch.difficulty);
+    if (patch.includeExplanations !== undefined) setIncludeExplanations(patch.includeExplanations);
+    if (patch.durationMinutes) setCustomDurationMinutes(patch.durationMinutes);
+    // Fənn/sinif dəyişəndə mövzular effektdə sıfırlanır; seçilmiş mövzuları ondan sonra qoyuruq
+    if (patch.topics) {
+      const topics = patch.topics;
+      window.setTimeout(() => setSelectedTopics(topics), 60);
+    }
+  };
 
   // Mərhələ 2: Şəkilli rejim aktivdirsə, hər tələb olunan sual üçün 3D/2D rəssam pipeline işə sal
   const enrichQuestionsWithVisuals = async (
@@ -1126,8 +1153,14 @@ ${materialText}`;
           }
 
           const qCount = Math.max(1, subConfig.questionCount);
-          const subClosedCount = Math.max(1, Math.round(qCount * 0.8));
-          const subOpenCount = Math.max(0, qCount - subClosedCount);
+          const subClosedCount =
+            subConfig.closedCount !== undefined
+              ? Math.max(0, subConfig.closedCount)
+              : Math.max(1, Math.round(qCount * 0.8));
+          const subOpenCount =
+            subConfig.openCount !== undefined
+              ? Math.max(0, subConfig.openCount)
+              : Math.max(0, qCount - subClosedCount);
 
           const subQuestions = await fetchQuestionsWithEngine({
             subject: subConfig.subject,
@@ -1135,8 +1168,8 @@ ${materialText}`;
             topics: subTopics,
             closedCount: subClosedCount,
             openCount: subOpenCount,
-            difficulty,
-            mode: aiSourceMode,
+            difficulty: subConfig.difficulty || difficulty,
+            mode: subConfig.aiSourceMode || aiSourceMode,
             examModel: examTrack === 'buraxilis_4' || examTrack === 'buraxilis_9' || examTrack === 'buraxilis_11' ? 'Buraxılış imtahanı' : examTrack === 'dim_admission' ? 'Blok imtahanı' : 'Sinif imtahanı'
           });
 
@@ -1340,7 +1373,7 @@ ${materialText}`;
 
       const finalTitle = gradeMode === 'bsq'
         ? `ATROQ AI BSQ: ${selectedSubject} (${activeGradeLabel})`
-        : `EDUNEX AI Sınaq: ${selectedSubject} (${finalTopics.slice(0, 2).join(', ')})`;
+        : `Bilora AI Sınaq: ${selectedSubject} (${finalTopics.slice(0, 2).join(', ')})`;
 
       setGeneratedResult({
         title: finalTitle,
@@ -1370,6 +1403,14 @@ ${materialText}`;
       setGenerating(false);
     }
   };
+
+  // Chatbot "yarat" dedikdə: ayarlar render olunduqdan sonra təzə handleGenerate ilə başla
+  useEffect(() => {
+    if (!aiChatGenerateTick) return;
+    const t = window.setTimeout(() => { void handleGenerate(); }, 120);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiChatGenerateTick]);
 
   // Tək bir sualı AI ilə yenidən yarat (Mərhələ 3 redaktoru üçün)
   const handleRegenerateSingleQuestion = async (q: Question, idx: number) => {
@@ -1583,201 +1624,113 @@ Yalnız JSON massiv qaytar: [{"question_text":"...","question_type":"${q.questio
   };
 
   return (
-    <div className="h-full w-full flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <div className="h-full w-full flex flex-col overflow-hidden">
       {/* ==============================================================
           MƏRHƏLƏ 1: FƏNN, SİNİF, MÖVZU VƏ TEST PARAMETRLƏRİ
           ============================================================== */}
       {currentStep === 1 && (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          {/* Yuxarı Başlıq Zolağı */}
-          <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 z-10">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="w-7 h-7 rounded-lg bg-[#155EEF] text-white flex items-center justify-center shrink-0">
-                  <Sparkles className="w-4 h-4" />
-                </span>
-                <h1 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white tracking-tight">
-                  AI ilə test yarat
-                </h1>
-              </div>
-            </div>
+          {/* Single-Row Kompakt Başlıq + Rejim Pill Zolağı + Künc Alətləri */}
+          <div className="mx-4 sm:mx-6 mt-1 mb-1 rounded-full bg-white/85 dark:bg-[#111B2E]/90 backdrop-blur-xl border border-white dark:border-[rgba(148,184,238,0.14)] shadow-[0_18px_36px_-28px_rgba(22,119,255,0.55)] p-1.5 pl-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-10">
+            <h1 className="sr-only">AI ilə test yarat</h1>
 
-            <div className="flex items-center gap-1 flex-wrap">
-              <div className="flex items-center flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium">
-                <button
-                  type="button"
-                  onClick={() => setCreationMode('single')}
-                  className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${creationMode === 'single'
-                    ? 'bg-white dark:bg-slate-900 text-[#155EEF] dark:text-blue-400 font-semibold shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                >
-                  Bir fənn
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreationMode('multi');
-                    setExamTrack('dim_admission');
-                  }}
-                  className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${creationMode === 'multi' && examTrack === 'dim_admission'
-                    ? 'bg-white dark:bg-slate-900 text-[#155EEF] dark:text-blue-400 font-semibold shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>Blok</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreationMode('multi');
-                    if (examTrack !== 'buraxilis_4' && examTrack !== 'buraxilis_9' && examTrack !== 'buraxilis_11') {
-                      setExamTrack('buraxilis_4');
-                    }
-                  }}
-                  className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${creationMode === 'multi' && (examTrack === 'buraxilis_4' || examTrack === 'buraxilis_9' || examTrack === 'buraxilis_11')
-                    ? 'bg-white dark:bg-slate-900 text-[#155EEF] dark:text-blue-400 font-semibold shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                >
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  <span>Buraxılış (4/9/11)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreationMode('pdf')}
-                  className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1.5 ${creationMode === 'pdf'
-                    ? 'bg-white dark:bg-slate-900 text-[#155EEF] dark:text-blue-400 font-semibold shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>PDF material</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* AI Sual Mənbəyi Seçicisi */}
-          <div className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto scrollbar-none">
-            <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap min-w-0">
-              <span className="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <Brain className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                <span>Test bölməsi:</span>
-              </span>
-
-              {/* 1. ARTİ Bölməsi */}
+            {/* Vahid Rejim Tabs (Lingora Pill Bar) */}
+            <div className="flex items-center flex-wrap gap-0.5 text-[13px] font-medium">
               <button
                 type="button"
-                onClick={() => setAiSourceMode('arti')}
-                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1.5 transition-colors cursor-pointer border whitespace-nowrap shrink-0 ${aiSourceMode === 'arti'
-                    ? 'bg-[#155EEF] text-white border-[#155EEF]'
-                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                onClick={() => setCreationMode('single')}
+                className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${creationMode === 'single'
+                  ? 'bg-white dark:bg-slate-900 text-[#1677FF] dark:text-[#60A9FF] font-bold shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
-                title="Azərbaycan Respublikasının Təhsil İnstitutunun kurrikulum və məzmun standartlarına uyğun öyrədici və tətbiqi suallar"
               >
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>ARTİ (kurrikulum)</span>
+                Bir fənn
               </button>
-
-              {/* 2. DİM Bölməsi */}
               <button
                 type="button"
-                onClick={() => setAiSourceMode('dim')}
-                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1.5 transition-colors cursor-pointer border whitespace-nowrap shrink-0 ${aiSourceMode === 'dim'
-                    ? 'bg-[#155EEF] text-white border-[#155EEF]'
-                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                onClick={() => {
+                  setCreationMode('multi');
+                  setExamTrack('custom');
+                }}
+                className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer flex items-center gap-1.5 ${creationMode === 'multi' && examTrack === 'custom'
+                  ? 'bg-white dark:bg-slate-900 text-[#1677FF] dark:text-[#60A9FF] font-bold shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
-                title="Dövlət İmtahan Mərkəzinin (DİM) qəbul və buraxılış imtahanları formatına tam uyğun akademik suallar"
               >
-                <Landmark className="w-3.5 h-3.5 shrink-0" />
-                <span>DİM (imtahan modeli)</span>
+                <BookOpen className="size-3.5" />
+                <span>Çoxfənli</span>
               </button>
-
-              {/* 3. Hibrid Bölməsi */}
               <button
                 type="button"
-                onClick={() => setAiSourceMode('hybrid')}
-                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1.5 transition-colors cursor-pointer border whitespace-nowrap shrink-0 ${aiSourceMode === 'hybrid'
-                    ? 'bg-[#155EEF] text-white border-[#155EEF]'
-                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                onClick={() => {
+                  setCreationMode('multi');
+                  setExamTrack('dim_admission');
+                }}
+                className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer flex items-center gap-1.5 ${creationMode === 'multi' && examTrack === 'dim_admission'
+                  ? 'bg-white dark:bg-slate-900 text-[#1677FF] dark:text-[#60A9FF] font-bold shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
-                title="50% ARTİ tətbiqi/öyrədici + 50% DİM imtahan tipli sualların optimal və balanslı sintezi"
               >
-                <Zap className="w-3.5 h-3.5 shrink-0" />
-                <span>Hibrid (ARTİ + DİM)</span>
+                <Layers className="size-3.5" />
+                <span>Blok</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreationMode('multi');
+                  if (examTrack !== 'buraxilis_4' && examTrack !== 'buraxilis_9' && examTrack !== 'buraxilis_11') {
+                    setExamTrack('buraxilis_9');
+                  }
+                }}
+                className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer flex items-center gap-1.5 ${creationMode === 'multi' && (examTrack === 'buraxilis_4' || examTrack === 'buraxilis_9' || examTrack === 'buraxilis_11')
+                  ? 'bg-white dark:bg-slate-900 text-[#1677FF] dark:text-[#60A9FF] font-bold shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+              >
+                <GraduationCap className="size-3.5" />
+                <span>Buraxılış</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreationMode('pdf')}
+                className={`px-3.5 py-1.5 rounded-full transition-colors cursor-pointer flex items-center gap-1.5 ${creationMode === 'pdf'
+                  ? 'bg-white dark:bg-slate-900 text-[#1677FF] dark:text-[#60A9FF] font-bold shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+              >
+                <FileText className="size-3.5" />
+                <span>PDF material</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Mərkəzi AI Gateway & Provayderlər Düyməsi */}
-              <button
-                type="button"
-                onClick={() => setShowAiGatewayModal(true)}
-                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1.5 text-xs transition-colors cursor-pointer border whitespace-nowrap shrink-0 ${activeAiProviders.length > 0 || geminiApiKey
-                    ? 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                title="OpenAI, Gemini, Claude və DeepSeek Mərkəzi Gateway tənzimləmələri"
-              >
-                <Cpu className={`w-3.5 h-3.5 shrink-0 ${activeAiProviders.length > 0 || geminiApiKey ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`} />
-                <span>
-                  {activeAiProviders.length > 0
-                    ? `AI Gateway (${activeAiProviders.length} aktiv)`
-                    : geminiApiKey
-                      ? 'AI Gateway (1 aktiv)'
-                      : 'AI Gateway quraşdır'}
-                </span>
-              </button>
-
-              {/* Sənəddən Sual İdxalı (PDF / Word) */}
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowDocImportModal(true)}
-                className="px-2.5 py-1 rounded-lg font-medium bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                title="Rəsmi ARTİ/DİM PDF və ya Word sənədindən test suallarını avtomatik çıxar"
+                className="h-8 px-3 rounded-full font-medium bg-[#F4F8FE] dark:bg-slate-800 hover:bg-[#EAF3FF] dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-[#DCEBFF] dark:border-slate-700 inline-flex items-center gap-1.5 text-xs transition-colors cursor-pointer shrink-0"
+                title="PDF və ya Word kitabçasından sualları avtomatik çıxar"
               >
-                <FolderOpen className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                <span>Kitabçadan sual çıxar</span>
+                <FolderOpen className="size-3.5 text-[#1677FF] dark:text-[#60A9FF] shrink-0" />
+                <span className="hidden sm:inline">Kitabçadan çıxar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAiGatewayModal(true)}
+                className="h-8 px-3 rounded-full font-medium bg-[#F4F8FE] dark:bg-slate-800 hover:bg-[#EAF3FF] dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-[#DCEBFF] dark:border-slate-700 inline-flex items-center gap-1.5 text-xs transition-colors cursor-pointer shrink-0"
+                title={`AI API / Gateway (Model: ${activeAiProviders.find(p => p.id === 'gemini')?.defaultModel || DEFAULT_GEMINI_MODEL})`}
+              >
+                <span
+                  className={`size-1.5 rounded-full shrink-0 ${
+                    activeAiProviders.length > 0 || geminiApiKey
+                      ? 'bg-emerald-500'
+                      : 'bg-slate-400'
+                  }`}
+                />
+                <Cpu className="size-3.5 shrink-0" />
+                <span>API</span>
               </button>
             </div>
-          </div>
-
-          {/* Aktiv Bölmə Haqqında Məlumat Xülasəsi */}
-          <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-2 flex items-center justify-between text-xs shrink-0">
-            <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-              {aiSourceMode === 'arti' && (
-                <>
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white shrink-0">
-                    <BookOpen className="w-3.5 h-3.5 text-[#155EEF] dark:text-blue-400 shrink-0" />
-                    <span>ARTİ bölməsi:</span>
-                  </span>
-                  <span>Azərbaycan Respublikası Təhsil İnstitutunun kurrikulum və məzmun xətlərinə uyğun, öyrədici və metodik izahlı suallar.</span>
-                </>
-              )}
-              {aiSourceMode === 'dim' && (
-                <>
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white shrink-0">
-                    <Landmark className="w-3.5 h-3.5 text-[#155EEF] dark:text-blue-400 shrink-0" />
-                    <span>DİM bölməsi:</span>
-                  </span>
-                  <span>Dövlət İmtahan Mərkəzinin rəsmi imtahan modeli: akademik 5 variantlı qapalı və 6-sütunlu kodlaşdırılan açıq suallar.</span>
-                </>
-              )}
-              {aiSourceMode === 'hybrid' && (
-                <>
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white shrink-0">
-                    <Zap className="w-3.5 h-3.5 text-[#155EEF] dark:text-blue-400 shrink-0" />
-                    <span>Hibrid bölmə:</span>
-                  </span>
-                  <span>50% ARTİ standartlarına uyğun tətbiqi/izahlı suallar və 50% DİM imtahan tipli sualların balanslaşdırılmış tərkibi.</span>
-                </>
-              )}
-            </div>
-            <span className="text-[11px] text-slate-400 font-mono hidden md:inline shrink-0">
-              Model: {activeAiProviders.find(p => p.id === 'gemini')?.defaultModel || DEFAULT_GEMINI_MODEL}
-            </span>
           </div>
 
           {/* 4-CÜ REJİM: PDF DƏRS MATERIALINDAN TEST YARATMA */}
@@ -1802,129 +1755,62 @@ Yalnız JSON massiv qaytar: [{"question_text":"...","question_type":"${q.questio
               generating={generating}
             />
           ) : creationMode === 'multi' ? (
-            <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 scrollbar-thin">
-              <div className="w-full max-w-5xl mx-auto flex flex-col gap-4">
-                {/* DİM Qəbul, Buraxılış və Çoxfənli Konfiqurator */}
-                <DimExamConfigurator
-                  examTrack={examTrack}
-                  onChangeExamTrack={setExamTrack}
-                  selectedDimGroup={selectedDimGroup}
-                  onChangeDimGroup={setSelectedDimGroup}
-                  subjectsList={dimSubjectsList}
-                  onChangeSubjectsList={setDimSubjectsList}
-                  customGrade={multiCustomGrade}
-                  onChangeCustomGrade={setMultiCustomGrade}
-                />
-
-                {/* Çətinlik Dərəcəsi Parametri */}
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                    <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                      Çətinlik səviyyəsi
-                    </span>
-                  </div>
-                  <UiSelect
-                    value={difficulty}
-                    onChange={(val) => setDifficulty(val as 'easy' | 'medium' | 'hard' | 'mixed')}
-                    options={[
-                      { value: 'mixed', label: 'Qarışıq (Asan, Orta, Çətin balansı)' },
-                      { value: 'easy', label: 'Asan (Baza biliklər və sadə anlayışlar)' },
-                      { value: 'medium', label: 'Orta (Standart tətbiq və hesablama)' },
-                      { value: 'hard', label: 'Çətin (Yüksək təhlil və mürəkkəb məsələlər)' },
-                    ]}
-                    className="w-full sm:w-80"
-                    ariaLabel="Çətinlik səviyyəsi"
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
+                <div className="w-full max-w-5xl mx-auto pb-4">
+                  {/* DİM Qəbul, Buraxılış və Çoxfənli Konfiqurator */}
+                  <DimExamConfigurator
+                    examTrack={examTrack}
+                    onChangeExamTrack={setExamTrack}
+                    selectedDimGroup={selectedDimGroup}
+                    onChangeDimGroup={setSelectedDimGroup}
+                    subjectsList={dimSubjectsList}
+                    onChangeSubjectsList={setDimSubjectsList}
+                    customGrade={multiCustomGrade}
+                    onChangeCustomGrade={setMultiCustomGrade}
                   />
                 </div>
+              </div>
 
-                {renderVisualModeSelector()}
-
-                {/* Əsas Hərəkət Düyməsi */}
-                <div className="pt-2 pb-6 flex justify-end">
+              {/* Sticky Alt Hərəkət Zolağı */}
+              <div className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-[#E6EFFA] dark:border-slate-800 px-4 sm:px-6 py-3">
+                <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+                    Seçilmiş: <strong className="text-slate-900 dark:text-white font-semibold">{dimSubjectsList.length} fənn</strong> · <strong className="text-slate-900 dark:text-white font-semibold">{dimSubjectsList.reduce((sum, s) => sum + (Number(s.questionCount) || 0), 0)} sual</strong>
+                  </div>
                   <button
                     type="button"
                     onClick={handleGenerate}
                     disabled={dimSubjectsList.length === 0}
-                    className="w-full sm:w-auto px-6 py-3 bg-[#155EEF] hover:bg-[#1249C4] text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full sm:w-auto px-7 py-2.5 bg-[#1677FF] hover:bg-[#0D65E8] text-white font-bold text-sm rounded-full shadow-[0_6px_18px_-6px_rgba(22,119,255,0.5)] flex items-center justify-center gap-2 transition-[transform,background-color,box-shadow] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <Sparkles className="w-4 h-4" />
-                    <span>
-                      AI ilə test hazırla ({dimSubjectsList.reduce((sum, s) => sum + (Number(s.questionCount) || 0), 0)} sual • {dimSubjectsList.length} fənn)
+                    <Sparkles className="size-4" />
+                    <span className="tabular-nums">
+                      AI ilə test hazırla ({dimSubjectsList.reduce((sum, s) => sum + (Number(s.questionCount) || 0), 0)} sual · {dimSubjectsList.length} fənn)
                     </span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="size-4" />
                   </button>
                 </div>
               </div>
             </div>
           ) : (
-            /* TƏK FƏNN REJİMİ — SOL FƏNN SİDEBAR MENYU + SAĞ AI TEST STUDİO */
-            <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden gap-4 p-4 sm:p-5">
-              {/* SOL SİDEBAR MENYU: FƏNLƏR */}
-              <aside className="w-full lg:w-64 shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 flex flex-col gap-3 max-h-56 lg:max-h-full overflow-hidden">
-                <div className="relative shrink-0">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={subjectSearch}
-                    onChange={(e) => setSubjectSearch(e.target.value)}
-                    placeholder="Fənn axtar..."
-                    className="w-full pl-8 pr-7 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/15"
-                  />
-                  {subjectSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setSubjectSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+            /* TƏK FƏNN REJİMİ — TƏMİZ VAHİD FORM + STICKY ACTION BAR */
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 scrollbar-thin">
+                <div className="max-w-4xl mx-auto pb-4">
+                  <div className="flex flex-col gap-5">
 
-                <div className="flex-1 overflow-y-auto flex flex-col gap-1 pr-0.5 scrollbar-thin">
-                  {ALL_SCHOOL_SUBJECTS.filter((s) =>
-                    !subjectSearch.trim() || s.name.toLowerCase().includes(subjectSearch.toLowerCase().trim())
-                  ).map((sub) => {
-                    const active = selectedSubject === sub.name;
-                    return (
-                      <button
-                        key={sub.name}
-                        type="button"
-                        onClick={() => setSelectedSubject(sub.name)}
-                        className={`w-full px-3 py-2 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${active
-                            ? 'bg-[#155EEF] text-white font-semibold'
-                            : 'text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-slate-800'
-                          }`}
-                      >
-                        <span className="truncate">{sub.name}</span>
-                        <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
-                      </button>
-                    );
-                  })}
-                </div>
-              </aside>
-
-              {/* SAĞ İŞ SAHƏSİ: AI TEST STUDİO */}
-              <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 scrollbar-thin">
-                <div className="max-w-4xl mx-auto flex flex-col gap-4 pb-6">
-
-                  {/* 1. SEÇİLMİŞ FƏNN VƏ SİNİF SEÇİMİ */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col gap-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold text-xs shrink-0">
-                          1
-                        </div>
+                    {/* FƏNN, SİNİF, MODEL VƏ MÖVZU SEÇİMİ */}
+                    <div className="glass-card p-5 sm:p-6 flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                            {selectedSubject} — Sinif seçimi
+                          <h2 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
+                            Fənn, sinif və mövzu
                           </h2>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 text-pretty">
                             {currentSubjectMeta.description}
                           </p>
                         </div>
-                      </div>
 
                       {/* Sinif Rejimi: Tək Sinif | Çoxsinifli | BSQ */}
                       <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
@@ -1975,48 +1861,108 @@ Yalnız JSON massiv qaytar: [{"question_text":"...","question_type":"${q.questio
                       </div>
                     </div>
 
-                    {/* Sinif seçimi */}
-                    <div>
-                      <label className="text-xs font-medium text-slate-600 dark:text-slate-300 block mb-1.5">
-                        {gradeMode === 'single' ? 'Sinif seçimi' : `Seçilmiş siniflər (${selectedGrades.length})`}
-                      </label>
-                      {gradeMode === 'single' ? (
+                    {/* Fənn + Sinif + Mövzu + Proqram modeli (4-lü Vahid Sətir) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300 block mb-1.5">
+                          Fənn seçimi
+                        </label>
                         <UiSelect
-                          value={selectedGrade}
-                          onChange={(val) => {
-                            setSelectedGrade(val);
-                            setSelectedGrades([val]);
-                          }}
-                          options={validGradesForSubject}
-                          className="w-full sm:w-64"
-                          ariaLabel="Sinif seçimi"
+                          value={selectedSubject}
+                          onChange={(val) => setSelectedSubject(val)}
+                          options={ALL_SCHOOL_SUBJECTS.map((s) => ({
+                            value: s.name,
+                            label: s.name,
+                          }))}
+                          ariaLabel="Fənn seçimi"
                         />
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-1.5 p-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 rounded-xl">
-                          {validGradesForSubject.map((grade) => {
-                            const active = selectedGrades.includes(grade);
-                            return (
-                              <button
-                                key={grade}
-                                type="button"
-                                onClick={() =>
-                                  setSelectedGrades(prev =>
-                                    prev.includes(grade)
-                                      ? (prev.length > 1 ? prev.filter(g => g !== grade) : prev)
-                                      : [...prev, grade]
-                                  )
-                                }
-                                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${active
-                                  ? 'bg-[#155EEF] text-white'
-                                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                                  }`}
-                              >
-                                {grade.replace('-ci sinif', '').replace('-cu sinif', '').replace('-cü sinif', '')}
-                              </button>
-                            );
-                          })}
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300 block mb-1.5">
+                          {gradeMode === 'single' ? 'Sinif seçimi' : `Seçilmiş siniflər (${selectedGrades.length})`}
+                        </label>
+                        {gradeMode === 'single' ? (
+                          <UiSelect
+                            value={selectedGrade}
+                            onChange={(val) => {
+                              setSelectedGrade(val);
+                              setSelectedGrades([val]);
+                            }}
+                            options={validGradesForSubject}
+                            ariaLabel="Sinif seçimi"
+                          />
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-1 p-1.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 rounded-xl">
+                            {validGradesForSubject.map((grade) => {
+                              const active = selectedGrades.includes(grade);
+                              return (
+                                <button
+                                  key={grade}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedGrades(prev =>
+                                      prev.includes(grade)
+                                        ? (prev.length > 1 ? prev.filter(g => g !== grade) : prev)
+                                        : [...prev, grade]
+                                    )
+                                  }
+                                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${active
+                                    ? 'bg-[#155EEF] text-white'
+                                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                    }`}
+                                >
+                                  {grade.replace('-ci sinif', '').replace('-cu sinif', '').replace('-cü sinif', '')}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300 block mb-1.5">
+                          Mövzu seçimi
+                        </label>
+                        <MultiSelectDropdown
+                          options={availableTopics}
+                          selected={selectedTopics}
+                          onToggle={handleToggleTopic}
+                          onToggleAll={handleSelectAllTopics}
+                          placeholder="Mövzu seçin"
+                          searchPlaceholder="Mövzularda axtar..."
+                          ariaLabel="Mövzu seçimi"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-medium text-slate-600 dark:text-slate-300 block mb-1.5">
+                          Proqram modeli
+                        </label>
+                        <div className="h-10 p-1 bg-slate-100/90 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700 grid grid-cols-3 gap-1">
+                          {(
+                            [
+                              { id: 'arti', label: 'ARTİ', title: 'ARTİ kurrikulum standartları' },
+                              { id: 'dim', label: 'DİM', title: 'DİM rəsmi imtahan modeli' },
+                              { id: 'hybrid', label: 'Hibrid', title: '50% ARTİ + 50% DİM balansı' },
+                            ] as const
+                          ).map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => setAiSourceMode(m.id)}
+                              title={m.title}
+                              className={`rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                                aiSourceMode === m.id
+                                  ? 'bg-[#155EEF] text-white font-semibold shadow-2xs'
+                                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              {m.label}
+                            </button>
+                          ))}
                         </div>
-                      )}
+                      </div>
                     </div>
 
                     {/* Xarici Dil Dinləmə Seçimi (Yalnız Xarici Dillər üçün) */}
@@ -2097,219 +2043,127 @@ Yalnız JSON massiv qaytar: [{"question_text":"...","question_type":"${q.questio
                     )}
                   </div>
 
-                  {/* 2. MÖVZU SEÇİMİ (Kompakt Açılıb-Bağlanan Menyu) */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowTopicsPanel(v => !v)}
-                        className="flex items-center gap-3 text-left cursor-pointer"
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold text-xs shrink-0">
-                          2
-                        </div>
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                          Mövzu seçimi ({gradeMode === 'single' ? selectedGrade : `${selectedGrades.length} sinif`})
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium text-xs border border-slate-200 dark:border-slate-700">
-                          {selectedTopics.length} / {availableTopics.length}
-                        </span>
-                        <ChevronRight className={`w-4 h-4 text-slate-400 transition-transform ${showTopicsPanel ? 'rotate-90' : ''}`} />
-                      </button>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleSelectAllTopics}
-                          className="px-2.5 py-1.5 text-xs font-medium text-[#155EEF] dark:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                        >
-                          {selectedTopics.length === availableTopics.length ? 'Seçimi təmizlə' : 'Hamısını seç'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowTopicsPanel(v => !v)}
-                          className="px-3 py-1.5 text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                        >
-                          {showTopicsPanel ? 'Gizlət' : 'Mövzuları aç'}
-                        </button>
-                      </div>
+                    {/* AI KÖMƏKÇİ — tapşırıq sahəsi chatbot kimi: ayarları qurur, tələbləri AI-yə ötürür, testi yaradır */}
+                    <div>
+                      <AiTaskChat
+                        messages={aiChat}
+                        setMessages={setAiChat}
+                        settings={{
+                          subject: selectedSubject,
+                          grade: selectedGrade,
+                          closedCount,
+                          openCount,
+                          difficulty,
+                          topicsCount: selectedTopics.length,
+                          includeExplanations,
+                          durationMinutes: customDurationMinutes,
+                        }}
+                        grades={ALL_GRADES_1_TO_11}
+                        customPrompt={customPrompt}
+                        setCustomPrompt={setCustomPrompt}
+                        onApply={applyAiChatPatch}
+                        onGenerate={() => setAiChatGenerateTick((n) => n + 1)}
+                        onAttachDocument={() => setShowDocImportModal(true)}
+                        onPdfMode={() => setCreationMode('pdf')}
+                        generating={generating}
+                        userName={user?.full_name}
+                      />
                     </div>
 
-                    {showTopicsPanel && (
-                      <>
-                        <div className="relative">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            value={topicSearch}
-                            onChange={(e) => setTopicSearch(e.target.value)}
-                            placeholder="Mövzularda axtar..."
-                            className="w-full pl-8 pr-7 py-2 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/15"
-                          />
-                          {topicSearch && (
-                            <button
-                              type="button"
-                              onClick={() => setTopicSearch('')}
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="max-h-40 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl p-2 bg-slate-50 dark:bg-slate-950/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 scrollbar-thin">
-                          {filteredTopics.length === 0 ? (
-                            <div className="col-span-full p-3 text-center text-xs text-slate-400">
-                              Axtarışa uyğun mövzu tapılmadı
-                            </div>
-                          ) : (
-                            filteredTopics.map((topic) => {
-                              const isChecked = selectedTopics.includes(topic);
-                              const originalIdx = availableTopics.indexOf(topic) + 1;
-                              return (
-                                <div
-                                  key={topic}
-                                  onClick={() => handleToggleTopic(topic)}
-                                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-2 cursor-pointer transition-colors select-none ${isChecked
-                                    ? 'border-[#155EEF] bg-[#155EEF]/5 dark:bg-[#155EEF]/15 text-slate-900 dark:text-white'
-                                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
-                                    }`}
-                                >
-                                  <div className={`w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border ${isChecked ? 'bg-[#155EEF] border-[#155EEF] text-white' : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'}`}>
-                                    {isChecked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                                  </div>
-                                  <span className="flex-1 truncate" title={topic}>{originalIdx}. {topic}</span>
-                                </div>
-                              );
-                            })
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  {/* 3. AI-YƏ TAPŞIRIQ YAZMAQ SAHƏSİ */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold text-xs shrink-0">
-                          3
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                            AI-yə tapşırıq sahəsi
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            İstədiyiniz üslub, çətinlik, sual bölgüsü və xüsusi göstərişləri yazın
-                          </p>
-                        </div>
-                      </div>
-                      {customPrompt.trim() && (
-                        <button
-                          type="button"
-                          onClick={() => setCustomPrompt('')}
-                          className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-                        >
-                          Təmizlə
-                        </button>
-                      )}
-                    </div>
-
-                    <textarea
-                      value={customPrompt}
-                      onChange={(e) => setCustomPrompt(e.target.value)}
-                      rows={4}
-                      placeholder="Üslub, çətinlik və ya xüsusi tələbləri yazın..."
-                      className="w-full p-3.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-normal text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#155EEF]/15 focus:border-[#155EEF] resize-y min-h-[104px]"
-                    />
-
-                    {/* Sürətli Şablon Qutuları (tam oxunaqlı) */}
-                    <div className="flex flex-col gap-2">
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Sürətli şablonlar
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {[
-                          'DİM qəbul formatında məntiqi və situasiya sualları üstünlük təşkil etsin.',
-                          'Hesablama və praktiki məsələlərə üstünlük ver, variantlar bir-birinə yaxın olsun.',
-                          'Mövzunu əhatə edən diaqnostik yoxlama testi hazırla, çətinlik asandan çətinə doğru getsin.'
-                        ].map((tpl, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => setCustomPrompt(prev => prev ? `${prev}\n${tpl}` : tpl)}
-                            className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-[#155EEF] dark:hover:border-blue-500 hover:bg-sky-50/50 dark:hover:bg-slate-800 text-left text-xs font-normal text-slate-700 dark:text-slate-200 leading-relaxed transition-colors cursor-pointer flex items-start gap-2"
-                          >
-                            <span className="text-[#155EEF] dark:text-blue-400 font-semibold shrink-0 mt-0.5">+</span>
-                            <span>{tpl}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 4. TEST PARAMETRLƏRİ */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col gap-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold text-xs shrink-0">
-                          4
-                        </div>
-                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {/* TEST PARAMETRLƏRİ */}
+                    <div className="glass-card p-5 sm:p-6 flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                           Test parametrləri
-                        </span>
-                      </div>
+                        </h3>
 
-                      {/* Sual Sayı Hazır Seçimləri */}
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Hazır say:</span>
-                        {[10, 20, 30, 40, 50].map((preset) => (
+                      <div className="flex flex-wrap items-center gap-3">
+                        {/* Hazır sual sayı */}
+                        <div className="inline-flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 px-1.5">Sual:</span>
+                          {[10, 20, 30, 40, 50].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => {
+                                const open = Math.round(preset * 0.2);
+                                setClosedCount(preset - open);
+                                setOpenCount(open);
+                              }}
+                              className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${totalCount === preset
+                                ? 'bg-[#155EEF] text-white'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900'
+                                }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Cavabların izahı — Modern On/Off Switch */}
+                        <div className="inline-flex items-center gap-2.5 pl-1">
+                          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                            Cavabların izahı
+                          </span>
                           <button
-                            key={preset}
                             type="button"
-                            onClick={() => {
-                              const open = Math.round(preset * 0.2);
-                              setClosedCount(preset - open);
-                              setOpenCount(open);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${totalCount === preset
-                              ? 'bg-[#155EEF] text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                              }`}
+                            role="switch"
+                            aria-checked={includeExplanations}
+                            onClick={() => setIncludeExplanations(v => !v)}
+                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none ${
+                              includeExplanations
+                                ? 'bg-[#155EEF]'
+                                : 'bg-slate-300 dark:bg-slate-700'
+                            }`}
                           >
-                            {preset}
+                            <span
+                              className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-xs transition-transform ${
+                                includeExplanations ? 'translate-x-5.5' : 'translate-x-1'
+                              }`}
+                            />
                           </button>
-                        ))}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                      <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl">
-                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1.5">Qapalı (A–E)</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={60}
-                          value={closedCount}
-                          onChange={(e) => setClosedCount(Math.max(1, parseInt(e.target.value) || 0))}
-                          className="w-full h-8 px-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-semibold text-center text-slate-900 dark:text-white focus:outline-none focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/15"
-                        />
+                    {/* 6 Bərabər Hündürlüklü və Vahid Səthli Yığcam Parametrlər */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                          Qapalı / Açıq
+                        </label>
+                        <div className="h-9 bg-[#F4F8FE]/80 dark:bg-slate-800/60 border border-[#DCEBFF] dark:border-slate-700 rounded-xl flex items-center divide-x divide-[#DCEBFF] dark:divide-slate-700 overflow-hidden">
+                          <div className="flex-1 flex items-center justify-center gap-0.5 px-1.5">
+                            <span className="text-[10px] font-medium text-slate-400">Q:</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={60}
+                              aria-label="Qapalı sual sayı"
+                              value={closedCount}
+                              onChange={(e) => setClosedCount(Math.max(1, parseInt(e.target.value) || 0))}
+                              className="w-9 text-center text-xs font-bold text-slate-900 dark:text-white !bg-transparent !border-0 focus:outline-none tabular-nums"
+                            />
+                          </div>
+                          <div className="flex-1 flex items-center justify-center gap-0.5 px-1.5">
+                            <span className="text-[10px] font-medium text-slate-400">A:</span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={30}
+                              aria-label="Açıq sual sayı"
+                              value={openCount}
+                              onChange={(e) => setOpenCount(Math.max(0, parseInt(e.target.value) || 0))}
+                              className="w-9 text-center text-xs font-bold text-slate-900 dark:text-white !bg-transparent !border-0 focus:outline-none tabular-nums"
+                            />
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl">
-                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1.5">Açıq / situasiya</label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={30}
-                          value={openCount}
-                          onChange={(e) => setOpenCount(Math.max(0, parseInt(e.target.value) || 0))}
-                          className="w-full h-8 px-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-semibold text-center text-slate-900 dark:text-white focus:outline-none focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/15"
-                        />
-                      </div>
-
-                      <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl">
-                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1.5">Çətinlik</label>
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                          Çətinlik
+                        </label>
                         <UiSelect
                           size="sm"
                           value={difficulty}
@@ -2324,160 +2178,143 @@ Yalnız JSON massiv qaytar: [{"question_text":"...","question_type":"${q.questio
                         />
                       </div>
 
-                      <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl">
-                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1.5">Müddət (dəq)</label>
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                          Müddət (dəq)
+                        </label>
                         <input
                           type="number"
                           min={5}
                           max={240}
                           value={customDurationMinutes}
                           onChange={(e) => setCustomDurationMinutes(Math.max(5, parseInt(e.target.value) || 30))}
-                          className="w-full h-8 px-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-semibold text-center text-slate-900 dark:text-white focus:outline-none focus:border-[#155EEF] focus:ring-2 focus:ring-[#155EEF]/15"
+                          className="w-full h-9 px-2.5 bg-[#F4F8FE]/80 dark:bg-slate-800/60 border border-[#DCEBFF] dark:border-slate-700 rounded-xl text-xs font-semibold text-center text-slate-900 dark:text-white focus:outline-none focus:border-[#1677FF] focus:bg-white dark:focus:bg-slate-900 tabular-nums"
                         />
                       </div>
 
-                      <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col justify-between">
-                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1.5">Cavabların izahı</label>
-                        <button
-                          type="button"
-                          onClick={() => setIncludeExplanations(v => !v)}
-                          className={`w-full h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${includeExplanations
-                            ? 'bg-[#155EEF] text-white'
-                            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                            }`}
-                        >
-                          {includeExplanations ? 'Aktiv' : 'Deaktiv'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Sual Növlərinin Bölgüsü */}
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <span className="text-xs font-medium text-slate-600 dark:text-slate-300 mr-1">Sual növləri:</span>
-                      {['Nəzəri', 'Hesablama', 'Situasiya', 'Məntiqi', 'Analitik', 'Qrafik/Diaqram', 'Şəkil', 'Müqayisə'].map((qType) => {
-                        const active = selectedQuestionTypes.includes(qType);
-                        return (
-                          <button
-                            key={qType}
-                            type="button"
-                            onClick={() =>
-                              setSelectedQuestionTypes(prev =>
-                                prev.includes(qType) ? prev.filter(t => t !== qType) : [...prev, qType]
-                              )
-                            }
-                            className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${active
-                              ? 'bg-[#155EEF] border-[#155EEF] text-white'
-                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
-                              }`}
-                          >
-                            {qType}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {testFormat !== 'listening' && renderVisualModeSelector()}
-                  </div>
-
-                  {/* 5. ƏLAVƏ AĞILLI AI İMKANLARI */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setShowSmartAiPanel(v => !v)}
-                      className="flex items-center justify-between w-full text-left cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold text-xs shrink-0">
-                          5
-                        </div>
-                        <div>
-                          <span className="text-sm font-semibold text-slate-900 dark:text-white block">
-                            Əlavə AI imkanları
-                          </span>
-                          <span className="text-xs text-slate-500 dark:text-slate-400">
-                            Təkrar sualların qarşısı, cavabların yoxlanması, A–E balansı və paralel variantlar
-                          </span>
-                        </div>
-                      </div>
-                      <ChevronRight className={`w-4 h-4 text-slate-400 transition-transform ${showSmartAiPanel ? 'rotate-90' : ''}`} />
-                    </button>
-
-                    {showSmartAiPanel && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                        {[
-                          { key: 'antiDuplicate', label: 'Təkrar sualların qarşısını al' },
-                          { key: 'verifyAnswers', label: 'Düzgün cavabları AI ilə yoxla' },
-                          { key: 'balanceOptions', label: 'Variantları (A–E) balanslaşdır' },
-                          { key: 'gradeCheck', label: 'Sinif və mövzu uyğunluğu yoxla' },
-                          { key: 'difficultyBalance', label: 'Çətinlik balansını tənzimlə' }
-                        ].map((item) => {
-                          const checked = Boolean(smartAiOptions[item.key as keyof typeof smartAiOptions]);
-                          return (
-                            <label
-                              key={item.key}
-                              className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-200"
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                          Variant sayı
+                        </label>
+                        <div className="h-9 p-1 bg-[#F4F8FE]/80 dark:bg-slate-800/60 rounded-xl border border-[#DCEBFF] dark:border-slate-700 grid grid-cols-3 gap-1">
+                          {[1, 2, 3].map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              onClick={() => setSmartAiOptions(prev => ({ ...prev, variantCount: v }))}
+                              className={`rounded-lg text-xs font-semibold cursor-pointer transition-colors ${smartAiOptions.variantCount === v
+                                ? 'bg-[#1677FF] text-white'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900'
+                                }`}
                             >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) =>
-                                  setSmartAiOptions(prev => ({ ...prev, [item.key]: e.target.checked }))
-                                }
-                                className="w-4 h-4 accent-[#155EEF] rounded"
-                              />
-                              <span>{item.label}</span>
-                            </label>
-                          );
-                        })}
-
-                        <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200">
-                          <span>Variant sayı:</span>
-                          <div className="flex items-center gap-1">
-                            {[1, 2, 3].map((v) => (
-                              <button
-                                key={v}
-                                type="button"
-                                onClick={() => setSmartAiOptions(prev => ({ ...prev, variantCount: v }))}
-                                className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${smartAiOptions.variantCount === v
-                                  ? 'bg-[#155EEF] text-white'
-                                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                                  }`}
-                              >
-                                {v}
-                              </button>
-                            ))}
-                          </div>
+                              {v}
+                            </button>
+                          ))}
                         </div>
+                      </div>
+
+                      {testFormat !== 'listening' && (
+                        <div>
+                          <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                            Diaqram / Şəkil
+                          </label>
+                          <UiSelect
+                            size="sm"
+                            value={visualMode}
+                            onChange={(val) => setVisualMode(val as 'none' | 'mixed' | 'visual')}
+                            options={[
+                              { value: 'none', label: 'Standart' },
+                              { value: 'mixed', label: 'Qarışıq (50%)' },
+                              { value: 'visual', label: 'Tam 3D / Şəkilli' },
+                            ]}
+                            ariaLabel="Diaqram və şəkil rejimi"
+                          />
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1">
+                          Sual növləri
+                        </label>
+                        <MultiSelectDropdown
+                          size="sm"
+                          searchable={false}
+                          unitLabel="növ"
+                          placeholder="Hamısı"
+                          options={['Nəzəri', 'Hesablama', 'Situasiya', 'Məntiqi', 'Analitik', 'Qrafik/Diaqram', 'Şəkil', 'Müqayisə']}
+                          selected={selectedQuestionTypes}
+                          onToggle={(qType) =>
+                            setSelectedQuestionTypes(prev =>
+                              prev.includes(qType) ? prev.filter(t => t !== qType) : [...prev, qType]
+                            )
+                          }
+                          onToggleAll={() => {
+                            const allTypes = ['Nəzəri', 'Hesablama', 'Situasiya', 'Məntiqi', 'Analitik', 'Qrafik/Diaqram', 'Şəkil', 'Müqayisə'];
+                            setSelectedQuestionTypes(prev => (prev.length === allTypes.length ? [] : allTypes));
+                          }}
+                          ariaLabel="Sual növləri"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Yalnız şəkilli rejim seçiləndə görünən yığcam təsvir üslubu sətiri */}
+                    {testFormat !== 'listening' && visualMode !== 'none' && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mr-1">
+                          Təsvir üslubu:
+                        </span>
+                        {(
+                          [
+                            { id: '3d', label: '3D həcmli' },
+                            { id: 'auto', label: 'Avtomatik (3D + 2D)' },
+                            { id: 'technical', label: 'Dəqiq 2D çertyoj' },
+                          ] as const
+                        ).map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => setVisualStyle(st.id)}
+                            className={`h-7 px-3 rounded-full text-[11.5px] font-medium border transition-colors cursor-pointer ${
+                              visualStyle === st.id
+                                ? 'bg-[#1677FF] border-[#1677FF] text-white shadow-2xs'
+                                : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#1677FF]/50 hover:text-[#1677FF]'
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
                       </div>
                     )}
-                  </div>
-
-                  {/* 6. AI İLƏ TEST YARAT DÜYMƏSİ */}
-                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                      Seçilmiş: <strong className="text-slate-800 dark:text-slate-200 font-semibold">{selectedSubject}</strong> • {selectedGrade} • <strong className="text-slate-800 dark:text-slate-200 font-semibold">{totalCount} sual</strong> • {customDurationMinutes} dəq
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleGenerate}
-                      disabled={generating || (testFormat === 'listening' ? totalCount <= 0 : ((selectedTopics.length === 0 && !customPrompt.trim()) || totalCount <= 0))}
-                      className="w-full sm:w-auto px-6 py-3 bg-[#155EEF] hover:bg-[#1249C4] text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {testFormat === 'listening' ? (
-                        <>
-                          <Headphones className="w-4 h-4 text-white" />
-                          <span>AI ilə dinləmə testi yarat ({totalCount} sual)</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-4 h-4" />
-                          <span>AI ilə test yarat ({totalCount} sual)</span>
-                        </>
-                      )}
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
                   </div>
+                </div>
+              </div>
 
+              {/* Sticky Alt Hərəkət Zolağı (Həmişə görünən əsas CTA) */}
+              <div className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-[#E6EFFA] dark:border-slate-800 px-4 sm:px-6 py-3">
+                <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+                    Seçilmiş: <strong className="text-slate-900 dark:text-white font-semibold">{selectedSubject}</strong> · {selectedGrade} · <strong className="text-slate-900 dark:text-white font-semibold">{totalCount} sual</strong> · {customDurationMinutes} dəq · {smartAiOptions.variantCount} variant
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleGenerate}
+                    disabled={generating || (testFormat === 'listening' ? totalCount <= 0 : ((selectedTopics.length === 0 && !customPrompt.trim()) || totalCount <= 0))}
+                    className="w-full sm:w-auto px-7 py-2.5 bg-[#1677FF] hover:bg-[#0D65E8] text-white font-bold text-sm rounded-full shadow-[0_6px_18px_-6px_rgba(22,119,255,0.5)] flex items-center justify-center gap-2 transition-[transform,background-color,box-shadow] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {testFormat === 'listening' ? (
+                      <>
+                        <Headphones className="size-4 text-white" />
+                        <span className="tabular-nums">AI ilə dinləmə testi yarat ({totalCount} sual)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="size-4" />
+                        <span className="tabular-nums">AI ilə test yarat ({totalCount} sual)</span>
+                      </>
+                    )}
+                    <ArrowRight className="size-4" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -2505,7 +2342,7 @@ Yalnız JSON massiv qaytar: [{"question_text":"...","question_type":"${q.questio
             </div>
 
             <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden max-w-xs">
-              <div className="bg-[#155EEF] h-1.5 rounded-full w-3/4 transition-all duration-300" />
+              <div className="bg-[#155EEF] h-1.5 rounded-full w-3/4 transition-[transform,background-color,border-color,box-shadow,color] duration-300" />
             </div>
 
             <p className="text-xs text-slate-400 dark:text-slate-500">
@@ -3002,7 +2839,7 @@ Yalnız JSON massiv qaytar: [{"question_text":"...","question_type":"${q.questio
             {/* Progress bar */}
             <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
               <div
-                className="bg-[#155EEF] h-2 rounded-full transition-all duration-300"
+                className="bg-[#155EEF] h-2 rounded-full transition-[transform,background-color,border-color,box-shadow,color] duration-300"
                 style={{ width: `${pdfExportProgress.percent}%` }}
               />
             </div>

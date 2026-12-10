@@ -57,6 +57,7 @@ import {
   Edit3,
   Scissors
 } from 'lucide-react';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 export const OMR_CATEGORIES = [
   {
@@ -111,7 +112,7 @@ export const OMR_CATEGORIES = [
 ];
 
 // Configure pdfjs worker to local public path
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export interface OmrQuestionRow {
   number: number;
@@ -884,7 +885,7 @@ export const OmrTestCreatorPage: React.FC<OmrTestCreatorPageProps> = ({
     let y = margin;
 
     doc.setFontSize(16);
-    doc.text('ATROQ EDUCATION - OMR OPTİK CAVAB KARTI', margin, y + 4);
+    doc.text('BILORA - OMR OPTİK CAVAB KARTI', margin, y + 4);
     y += 10;
 
     doc.setFontSize(10);
@@ -938,7 +939,7 @@ export const OmrTestCreatorPage: React.FC<OmrTestCreatorPageProps> = ({
 
     doc.setFontSize(8);
     doc.setTextColor(150, 150, 150);
-    doc.text('ATROQ Education - OMR Test Vərəqi Sistemi • Standart 3 Sütunlu Optik Format', margin, 285);
+    doc.text('Bilora - OMR Test Vərəqi Sistemi • Standart 3 Sütunlu Optik Format', margin, 285);
 
     doc.save(`${title.replace(/[^a-zA-Z0-9_]/g, '_')}_OMR_Cavab_Karti.pdf`);
   };
@@ -950,7 +951,7 @@ export const OmrTestCreatorPage: React.FC<OmrTestCreatorPageProps> = ({
     let y = margin;
 
     doc.setFontSize(16);
-    doc.text('ATROQ EDUCATION - DÜZGÜN CAVAB AÇARLARI', margin, y + 4);
+    doc.text('BILORA - DÜZGÜN CAVAB AÇARLARI', margin, y + 4);
     y += 10;
 
     doc.setFontSize(10);

@@ -1,7 +1,7 @@
 // src/lib/documentQuestionParser.ts
 // EDUNEX Word (.docx, .doc) və PDF sənədlərindən test suallarını tanıyan intellektual parser mühərriki
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.js?url';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 import mammoth from 'mammoth';
 import { Question, QuestionOption } from '../types';
@@ -310,7 +310,7 @@ export async function extractTextFromPdf(arrayBuffer: ArrayBuffer): Promise<stri
   try {
     const loadingTask = pdfjsLib.getDocument({
       data: arrayBuffer,
-      cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',
+      cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/cmaps/',
       cMapPacked: true,
     });
     const pdf = await loadingTask.promise;
@@ -422,8 +422,6 @@ export function formatAnswerKeyString(map: Map<number, string>): string {
     .map(([num, letter]) => `${num}-${letter}`)
     .join(' ');
 }
-
-export const formatAnswerKeyMap = formatAnswerKeyString;
 
 /**
  * Automatically detects an answer key block at the bottom (or anywhere labeled) of a PDF/Word document

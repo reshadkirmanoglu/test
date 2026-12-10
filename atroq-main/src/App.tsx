@@ -1,11 +1,10 @@
 // src/App.tsx
 import React, { useState, useEffect, Suspense, lazy, useCallback } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { User, UserRole, Test } from './types';
 import { api } from './lib/api';
-import { getDefaultAvatarForRole } from './lib/avatarUtils';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
+import { BiloraAssistant } from './components/BiloraAssistant';
 import { CategoryHubView } from './components/CategoryHubView';
 import { isTeacherCategoryHubTab } from './lib/teacherCategories';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -33,7 +32,6 @@ const AdminAuthModal = lazy(() => import('./components/AdminAuthModal').then(m =
 const AuthModal = lazy(() => import('./components/AuthModal').then(m => ({ default: m.AuthModal })));
 const AiTestCreatorPage = lazy(() => import('./pages/AiTestCreatorPage').then(m => ({ default: m.AiTestCreatorPage })));
 const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
-const LessonsCenter = lazy(() => import('./components/LessonsCenter').then(m => ({ default: m.LessonsCenter })));
 const RfoOlympiadSection = lazy(() => import('./components/RfoOlympiadSection').then(m => ({ default: m.RfoOlympiadSection })));
 const TestStoreSection = lazy(() => import('./components/TestStoreSection').then(m => ({ default: m.TestStoreSection })));
 const AdminStoreManager = lazy(() => import('./components/AdminStoreManager').then(m => ({ default: m.AdminStoreManager })));
@@ -43,9 +41,8 @@ const UtisDatabasePage = lazy(() => import('./pages/UtisDatabasePage').then(m =>
 const VisualMathLabPage = lazy(() => import('./pages/VisualMathLabPage').then(m => ({ default: m.VisualMathLabPage })));
 const ReelsPage = lazy(() => import('./pages/ReelsPage').then(m => ({ default: m.ReelsPage })));
 const TeacherProfilePage = lazy(() => import('./pages/TeacherProfilePage').then(m => ({ default: m.TeacherProfilePage })));
-const LessonPlanStudioPage = lazy(() => import('./pages/LessonPlanStudioPage').then(m => ({ default: m.LessonPlanStudioPage })));
 
-// EDUNEX Vahid Reytinqlər və Qəbul Statistikası Səhifələri
+// Bilora Vahid Reytinqlər və Qəbul Statistikası Səhifələri
 const RatingsHubPage = lazy(() => import('./pages/ratings/RatingsHubPage').then(m => ({ default: m.RatingsHubPage })));
 const SchoolRankingsPage = lazy(() => import('./pages/ratings/SchoolRankingsPage').then(m => ({ default: m.SchoolRankingsPage })));
 const StudentGeneralRankingsPage = lazy(() => import('./pages/ratings/StudentRankingsPages').then(m => ({ default: m.StudentGeneralRankingsPage })));
@@ -100,16 +97,16 @@ function sanitizeTabForRole(tab: string, role: UserRole): string {
     return role === 'student' ? 'student_home' : role === 'admin' ? 'users' : 'dashboard';
   }
   if (role === 'teacher') {
-    if (ADMIN_ONLY_TABS.has(tab) || STUDENT_ONLY_TABS.has(tab)) return 'dashboard';
+    if (tab === 'teacher_lessons' || ADMIN_ONLY_TABS.has(tab) || STUDENT_ONLY_TABS.has(tab)) return 'dashboard';
     return tab || 'dashboard';
   }
   if (role === 'student') {
-    if (ADMIN_ONLY_TABS.has(tab)) return 'student_home';
-    const allowedStudent = new Set([...STUDENT_ONLY_TABS, 'student_learn', 'reels', 'teacher_profile', 'visual_math', 'results', 'settings', 'profile']);
+    if (tab === 'student_learn' || ADMIN_ONLY_TABS.has(tab)) return 'student_home';
+    const allowedStudent = new Set([...STUDENT_ONLY_TABS, 'reels', 'teacher_profile', 'visual_math', 'results', 'settings', 'profile']);
     return allowedStudent.has(tab) ? tab : 'student_home';
   }
   if (role === 'admin') {
-    if (tab === 'dashboard' || isTeacherCategoryHubTab(tab) || tab === 'teacher_lessons' || tab === 'lesson_plans' || STUDENT_ONLY_TABS.has(tab)) return 'users';
+    if (tab === 'dashboard' || isTeacherCategoryHubTab(tab) || tab === 'teacher_lessons' || STUDENT_ONLY_TABS.has(tab)) return 'users';
     return tab || 'users';
   }
   return tab || 'dashboard';
@@ -138,7 +135,19 @@ const DEFAULT_STUDENT: User = {
   is_pro: false,
 };
 
+// Lokal inkişafda (npm run dev) giriş ekranı keçilir və demo müəllim kimi avtomatik daxil olunur.
+// Söndürmək: .env.local-da VITE_DEV_AUTO_LOGIN=false, ya da URL-ə ?login=1 əlavə edin.
+// Çıxış edəndə həmin sessiya ərzində avtomatik giriş dayanır.
+const DEV_AUTO_LOGIN_KEY = 'bilora_dev_logged_out';
+const devAutoLoginEnabled = () =>
+  import.meta.env.DEV &&
+  import.meta.env.VITE_DEV_AUTO_LOGIN !== 'false' &&
+  !new URLSearchParams(window.location.search).has('login') &&
+  !new URLSearchParams(window.location.search).has('take') &&
+  sessionStorage.getItem(DEV_AUTO_LOGIN_KEY) !== '1';
+
 export function App() {
+  const devAutoLogin = devAutoLoginEnabled();
   const hasRealTokenOnBoot = (() => {
     try {
       const t = localStorage.getItem('edunex_token');
@@ -149,7 +158,7 @@ export function App() {
   })();
 
   // While server verifies a stored token, hold rendering of role-specific panels so wrong panel never flashes
-  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(hasRealTokenOnBoot);
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(hasRealTokenOnBoot || devAutoLogin);
 
   // Current logged in user
   const [currentUser, setCurrentUser] = useState<User>(() => {
@@ -164,15 +173,6 @@ export function App() {
       return cached;
     }
     return DEFAULT_TEACHER;
-  });
-
-  // Startup role picker (asks on site open: Müəllim / Şagird / Admin)
-  const [showStartupRoleModal, setShowStartupRoleModal] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem('edunex_role_chosen') !== '1';
-    } catch {
-      return false;
-    }
   });
 
   // Navigation tab state (URL sync: ?tab=...)
@@ -213,8 +213,19 @@ export function App() {
   // Verify session with server on boot so F5 / browser reopen always opens the exact server-verified role panel
   useEffect(() => {
     let cancelled = false;
-    api.verifySession().then((verifiedUser) => {
+    api.verifySession().then(async (verifiedUser) => {
       if (cancelled) return;
+      // import.meta.env.DEV birbaşa yoxlanılır ki, bu blok production build-dən tam silinsin
+      if (import.meta.env.DEV && !verifiedUser && devAutoLogin) {
+        try {
+          verifiedUser = (await api.login('muellim@edunex.az', 'muellim123', 'teacher')).user;
+          setIsLoggedOut(false);
+        } catch (err) {
+          console.warn('[DEV] Avtomatik giriş alınmadı:', err);
+        }
+        if (cancelled) return;
+      }
+      if (!verifiedUser) setIsLoggedOut(true);
       const resolvedUser = verifiedUser || (() => {
         const cached = api.getCurrentUser();
         return cached && cached.role !== 'admin' ? cached : DEFAULT_TEACHER;
@@ -307,7 +318,8 @@ export function App() {
   const [showProModal, setShowProModal] = useState<boolean>(false);
   const [showAdminAuthModal, setShowAdminAuthModal] = useState<boolean>(false);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
-  const [isLoggedOut, setIsLoggedOut] = useState<boolean>(false);
+  // No verified session: show the sign-in / register screen instead of the site
+  const [isLoggedOut, setIsLoggedOut] = useState<boolean>(!hasRealTokenOnBoot && !devAutoLogin);
   const [resultsFilterTestId, setResultsFilterTestId] = useState<string | null>(null);
 
   // Direct Student Exam Taking Mode (via query param `?take=CODE` or direct PIN entry)
@@ -397,6 +409,7 @@ export function App() {
         <AuthModal
           isOpen={true}
           onClose={() => {}}
+          dismissible={false}
           onOpenAdminLogin={() => setShowAdminAuthModal(true)}
           onSuccess={(user) => {
             setIsLoggedOut(false);
@@ -411,12 +424,24 @@ export function App() {
             }
           }}
         />
+        {showAdminAuthModal && (
+          <AdminAuthModal
+            onClose={() => setShowAdminAuthModal(false)}
+            onSuccess={(adminUser) => {
+              setShowAdminAuthModal(false);
+              setIsLoggedOut(false);
+              setCurrentUser(adminUser);
+              setViewingAnsweredTestId(null);
+              navigateToTab('users');
+            }}
+          />
+        )}
       </div>
     );
   }
 
   return (
-    <div className="h-screen w-full flex overflow-hidden bg-slate-50 dark:bg-[#0b0f19] font-sans app-root-shell select-none">
+    <div className="h-screen w-full flex overflow-hidden font-sans app-root-shell select-none">
       {/* 1. Modern Collapsible Sidebar on Desktop + Mobile Drawer */}
       <Sidebar
         role={currentUser.role}
@@ -434,7 +459,7 @@ export function App() {
             navigateToTab(tab);
           }
         }}
-        className={`${sidebarOpen ? 'fixed inset-y-0 left-0 z-50 shadow-2xl flex' : 'hidden md:flex'} shrink-0 h-full`}
+        className={`${sidebarOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden md:flex'} shrink-0`}
       />
 
       {/* Backdrop for mobile sidebar */}
@@ -446,7 +471,7 @@ export function App() {
       )}
 
       {/* 2. Main Content Column (Navbar + Main Content) */}
-      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden">
+      <div className="relative flex-1 min-w-0 flex flex-col h-full overflow-hidden">
         <Navbar
           currentUser={currentUser}
           activeTab={activeTab}
@@ -466,6 +491,7 @@ export function App() {
             navigateToTab(tab);
           }}
           onLogout={() => {
+            if (import.meta.env.DEV) sessionStorage.setItem(DEV_AUTO_LOGIN_KEY, '1');
             api.logout();
             setViewingAnsweredTestId(null);
             setIsLoggedOut(true);
@@ -474,7 +500,7 @@ export function App() {
         />
 
         {/* Main Content Area */}
-        <main className={`flex-1 min-w-0 min-h-0 bg-slate-50 dark:bg-[#0b0f19] app-main-container ${activeTab === 'omr_test' || activeTab === 'ai_test' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto overflow-x-hidden'}`}>
+        <main className={`flex-1 min-w-0 min-h-0 app-main-container ${activeTab === 'omr_test' || activeTab === 'ai_test' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto overflow-x-hidden'}`}>
           <ErrorBoundary
             onResetToHome={() => {
               setViewingAnsweredTestId(null);
@@ -687,18 +713,6 @@ export function App() {
                             />
                           )}
 
-                          {(activeTab === 'teacher_lessons' || activeTab === 'student_learn') && (
-                            <LessonsCenter
-                              role={currentUser.role}
-                              userId={currentUser.id}
-                              userName={currentUser.full_name}
-                            />
-                          )}
-
-                          {activeTab === 'lesson_plans' && (
-                            <LessonPlanStudioPage user={currentUser} />
-                          )}
-
                           {activeTab === 'dashboard' && (
                             <TeacherDashboard
                               user={currentUser}
@@ -850,7 +864,6 @@ export function App() {
                               user={currentUser}
                               onOpenProModal={() => setShowProModal(true)}
                               onUserUpdate={(u) => setCurrentUser(u)}
-                              onSwitchRole={handleSwitchRole}
                             />
                           )}
                         </>
@@ -863,7 +876,6 @@ export function App() {
                             user={currentUser}
                             onOpenProModal={() => setShowProModal(true)}
                             onUserUpdate={(u) => setCurrentUser(u)}
-                            onSwitchRole={handleSwitchRole}
                           />
                         ) : (
                         <StudentDashboard
@@ -892,7 +904,6 @@ export function App() {
                           <SettingsPage
                             user={currentUser}
                             onUpdateUser={setCurrentUser}
-                            onSwitchRole={handleSwitchRole}
                           />
                         ) : activeTab === 'admin_store' ? (
                           <AdminStoreManager
@@ -951,6 +962,8 @@ export function App() {
         </main>
       </div>
 
+      <BiloraAssistant userName={currentUser.full_name} role={currentUser.role} context={activeTab} />
+
       <Suspense fallback={null}>
         {/* Share Test Modal */}
         {sharingTest && (
@@ -972,7 +985,6 @@ export function App() {
             onClose={() => setShowProModal(false)}
             onSuccess={(u) => {
               setCurrentUser(u);
-              api.login('muellim@edunex.az', 'muellim123').catch(() => { });
             }}
           />
         )}
@@ -987,80 +999,6 @@ export function App() {
               navigateToTab('users');
             }}
           />
-        )}
-
-        {/* Sayt açılanda rol seçimi modalı (Müəllim / Şagird / Admin) */}
-        {showStartupRoleModal && !examShareCode && (
-          <div className="fixed inset-0 z-[120] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full p-6 flex flex-col gap-5">
-              <div className="text-center">
-                <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white">
-                  Hansı hesabla daxil olmaq istəyirsiniz?
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  Paneli seçin. İstənilən vaxt Parametrlər bölməsindən hesabı dəyişə bilərsiniz.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {(
-                  [
-                    {
-                      role: 'teacher' as UserRole,
-                      title: 'Müəllim',
-                      name: DEFAULT_TEACHER.full_name,
-                      desc: 'Testlər, siniflər, videolar və şagird nəticələri',
-                      tint: 'hover:border-[#155EEF] bg-sky-50/60 dark:bg-slate-800/70',
-                    },
-                    {
-                      role: 'student' as UserRole,
-                      title: 'Şagird',
-                      name: DEFAULT_STUDENT.full_name,
-                      desc: 'Sınaqlar, video dərslər və şəxsi nəticələr',
-                      tint: 'hover:border-emerald-500 bg-emerald-50/60 dark:bg-slate-800/70',
-                    },
-                    {
-                      role: 'admin' as UserRole,
-                      title: 'Admin',
-                      name: 'Sistem idarəetməsi',
-                      desc: 'İstifadəçilər, mağaza və platforma nəzarəti',
-                      tint: 'hover:border-slate-500 bg-slate-50 dark:bg-slate-800/70',
-                    },
-                  ]
-                ).map((opt) => (
-                  <button
-                    key={opt.role}
-                    type="button"
-                    onClick={() => {
-                      try {
-                        sessionStorage.setItem('edunex_role_chosen', '1');
-                      } catch {}
-                      setShowStartupRoleModal(false);
-                      handleSwitchRole(opt.role);
-                    }}
-                    className={`p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-left flex flex-col items-center text-center gap-3 transition-colors cursor-pointer ${opt.tint}`}
-                  >
-                    <img
-                      src={getDefaultAvatarForRole(opt.role)}
-                      alt={opt.title}
-                      className="w-16 h-16 rounded-2xl object-cover border border-white dark:border-slate-700 shadow-xs"
-                    />
-                    <div>
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {opt.title}
-                      </div>
-                      <div className="text-xs font-medium text-[#155EEF] dark:text-blue-400 mt-0.5">
-                        {opt.name}
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                        {opt.desc}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
         )}
 
         {/* Futuristic Cyber Quantum Auth Modal (Daxil Ol / Qeydiyyat) */}

@@ -395,7 +395,7 @@ export async function exportTestToProfessionalPdf(
 
         miniHeaderEl.innerHTML = `
           <span>${escapeHtml(cleanTitle)}</span>
-          <span>EDUNEX TEST SİSTEMİ</span>
+          <span>BILORA TEST SİSTEMİ</span>
         `;
         pageEl.appendChild(miniHeaderEl);
       }
@@ -425,7 +425,7 @@ export async function exportTestToProfessionalPdf(
       footerEl.style.flexShrink = '0';
 
       footerEl.innerHTML = `
-        <span>EDUNEX • İmtahan Vərəqi</span>
+        <span>Bilora • İmtahan Vərəqi</span>
         <span class="page-number-label">Səhifə ${pageNum}</span>
       `;
       pageEl.appendChild(footerEl);
